@@ -1,0 +1,485 @@
+export type Mode = "regular" | "pve" | "pvp-season";
+export const modes: Record<Mode, string> = {
+  regular: "通常 PvP",
+  pve: "PvE",
+  "pvp-season": "シーズン PvP",
+};
+export type State = "active" | "complete" | "failed" | "available" | "locked";
+export type Rank =
+  "同時進行" | "経験値" | "Kappa" | "ストーリー" | "後続解放" | "所持鍵のみ";
+export const ranks: Rank[] = [
+  "同時進行",
+  "経験値",
+  "Kappa",
+  "ストーリー",
+  "後続解放",
+  "所持鍵のみ",
+];
+export type Profile = {
+  level: number;
+  faction: "USEC" | "BEAR";
+  status: Record<string, State>;
+  progress: Record<string, number>;
+  completedAt: Record<string, number>;
+  ll: Record<string, number>;
+  rep: Record<string, number>;
+  keys: string[];
+  story: boolean;
+  side: boolean;
+  rank: Rank;
+  map: string;
+  chosen: string[] | null;
+  packed: string[];
+  setup: boolean;
+  prestige: number;
+};
+export function fresh(): Profile {
+  return {
+    level: 1,
+    faction: "USEC",
+    status: {},
+    progress: {},
+    completedAt: {},
+    ll: {},
+    rep: {},
+    keys: [],
+    story: true,
+    side: true,
+    rank: "同時進行",
+    map: "",
+    chosen: null,
+    packed: [],
+    setup: false,
+    prestige: 0,
+  };
+}
+export type Point = { x: number; y?: number; z: number };
+export type Spot = Point & { map: string };
+export type Objective = {
+  id: string;
+  text: string;
+  en: string;
+  type: string;
+  count: number;
+  optional: boolean;
+  maps: string[];
+  points: Spot[];
+  items: string[];
+  fir: boolean;
+  keys: string[][];
+  weapons: string[];
+  wear: string[][];
+  mods: string[][];
+  avoid: string[];
+  hours: number[];
+  need?: string;
+};
+export type Task = {
+  id: string;
+  name: string;
+  en: string;
+  story: boolean;
+  trader: string;
+  xp: number;
+  wiki: string;
+  kappa: boolean;
+  min: number;
+  faction: string;
+  req: { task: string; status: State[] }[];
+  traderReq: {
+    trader: string;
+    requirementType: string;
+    compareMethod: string;
+    value: number;
+  }[];
+  unknown: string[];
+  delay: number;
+  prestige: number;
+  excludes: string[];
+  objectives: Objective[];
+  keys: { map: string; keys: string[] }[];
+};
+export type Item = {
+  id: string;
+  name: string;
+  en: string;
+  short: string;
+  key: boolean;
+  wiki: string;
+  price: number;
+  ammo?: {
+    caliber: string;
+    damage: number;
+    penetrationPower: number;
+    initialSpeed: number;
+    recoilModifier: number;
+    armorDamage: number;
+    projectileCount: number;
+  };
+  allowed?: string[];
+  offers: {
+    trader: string;
+    minTraderLevel: number;
+    price: number;
+    currency: string;
+    taskUnlock?: string;
+  }[];
+};
+export type Geometry = {
+  bounds: number[][];
+  coordinateRotation: number;
+  svgPath?: string;
+  svgLayer?: string;
+  author?: string;
+  layers?: {
+    name: string;
+    svgLayer?: string;
+    extents?: { height: number[]; bounds?: number[][][] }[];
+  }[];
+};
+export type Area = {
+  id: string;
+  name: string;
+  slug: string;
+  wiki: string;
+  min: number;
+  max: number;
+  geometry?: Geometry;
+  exits: { name: string; position: Point; faction: string }[];
+  locks: { key: string; position: Point }[];
+};
+export type Catalog = {
+  tasks: Task[];
+  maps: Area[];
+  items: Record<string, Item>;
+  traders: Record<string, string>;
+  updated: number;
+  warnings: string[];
+  season?: string;
+  storyDate?: string;
+};
+export const uid = (t: Task, o: Objective) => t.id + "/" + o.id;
+export const remaining = (p: Profile, t: Task, o: Objective) =>
+  Math.max(0, o.count - (p.progress[uid(t, o)] || 0));
+export function validArea(p: Profile, m: Area) {
+  return p.level >= m.min && p.level <= m.max;
+}
+export function mark(
+  p: Profile,
+  id: string,
+  state: State | undefined,
+  now = Date.now(),
+) {
+  const status = { ...p.status },
+    completedAt = { ...p.completedAt };
+  if (state) status[id] = state;
+  else delete status[id];
+  if (state === "complete") completedAt[id] = now;
+  else delete completedAt[id];
+  return { ...p, status, completedAt, chosen: null, packed: [] };
+}
+export function ancestors(tasks: Task[], p: Profile, ids: string[]) {
+  const todo = [...ids],
+    seen = new Set(ids),
+    result: string[] = [];
+  while (todo.length) {
+    const id = todo.pop();
+    const t = tasks.find((a) => a.id === id);
+    for (const r of t?.req || []) {
+      if (
+        r.status.length === 1 &&
+        r.status[0] === "complete" &&
+        !seen.has(r.task) &&
+        !p.status[r.task] &&
+        tasks.some((a) => a.id === r.task)
+      ) {
+        seen.add(r.task);
+        todo.push(r.task);
+        result.push(r.task);
+      }
+    }
+  }
+  return result;
+}
+export function gate(t: Task, p: Profile, c: Catalog, time = Date.now()) {
+  const missing: string[] = [],
+    unknown = [...t.unknown];
+  if (p.level < t.min) missing.push("Lv." + t.min + " が必要");
+  if (t.faction !== "Any" && t.faction !== p.faction)
+    missing.push(t.faction + " 限定");
+  if (t.prestige > p.prestige) missing.push("Prestige " + t.prestige);
+  for (const id of t.excludes)
+    if (p.status[id] === "complete") missing.push("別ルート完了");
+  for (const r of t.req) {
+    const a = c.tasks.find((x) => x.id === r.task);
+    if (!a) unknown.push("前提データ未取得");
+    else if (!r.status.includes(p.status[r.task]))
+      missing.push(
+        a.name + " を" + r.status.map((x) => labels[x] || x).join(" / "),
+      );
+  }
+  for (const r of t.traderReq) {
+    const level = r.requirementType === "level",
+      v = level
+        ? p.ll[r.trader]
+        : r.requirementType === "reputation"
+          ? p.rep[r.trader]
+          : undefined;
+    const label =
+      (c.traders[r.trader] || "トレーダー") +
+      (level ? " LL" : " 信頼度") +
+      " " +
+      r.compareMethod +
+      " " +
+      r.value;
+    const n = r.value,
+      ok =
+        v === undefined
+          ? undefined
+          : (
+              {
+                ">=": v >= n,
+                ">": v > n,
+                "<=": v <= n,
+                "<": v < n,
+                "=": v === n,
+                "==": v === n,
+              } as Record<string, boolean>
+            )[r.compareMethod];
+    if (v === undefined || ok === undefined) unknown.push(label + "（未確認）");
+    else if (!ok) missing.push(label);
+  }
+  if (t.delay) {
+    const times = t.req.map((r) => p.completedAt[r.task]).filter(Boolean);
+    if (!times.length || Math.max(...times) + t.delay * 1000 > time)
+      unknown.push(
+        "待機時間を確認（最大約" + Math.ceil(t.delay / 3600) + "時間）",
+      );
+  }
+  const computed = missing.length
+    ? "locked"
+    : unknown.length
+      ? "check"
+      : "available";
+  return {
+    state: p.status[t.id] || (computed as State | "check"),
+    reasons: [...new Set([...missing, ...unknown])],
+    computed,
+  };
+}
+export const labels: Record<State | "check", string> = {
+  active: "進行中",
+  available: "受注可能",
+  locked: "未解放",
+  failed: "失敗",
+  complete: "完了",
+  check: "要確認",
+};
+export function visibleGoals(t: Task, p: Profile) {
+  const rest = t.objectives.filter((o) => remaining(p, t, o) > 0);
+  if (!t.story) return rest;
+  const next = rest.find((o) => !o.optional);
+  return rest.filter((o) => o === next || p.progress[uid(t, o)] !== undefined);
+}
+const raidTypes = [
+  "shoot",
+  "mark",
+  "plantItem",
+  "plantQuestItem",
+  "findQuestItem",
+  "extract",
+  "useItem",
+  "visit",
+  "findItem",
+  "story",
+];
+export function here(t: Task, p: Profile, m: string) {
+  return visibleGoals(t, p).filter(
+    (o) =>
+      raidTypes.includes(o.type) &&
+      (o.maps.includes(m) ||
+        (!o.maps.length && ["shoot", "extract", "useItem"].includes(o.type))),
+  );
+}
+export type Entry = { task: Task; goals: Objective[] };
+export function pack(entries: Entry[], p: Profile, map: string) {
+  const goods = new Map<
+    string,
+    { kind: string; ids: string[]; n: number; source: string[]; text?: string }
+  >();
+  const conflicts = new Set<string>();
+  let guns: string[] | undefined,
+    hours: number[] | undefined,
+    avoid = new Set<string>();
+  const add = (
+    task: Task,
+    kind: string,
+    ids: string[],
+    n = 1,
+    sum = false,
+    text?: string,
+  ) => {
+    if (!ids.length && !text) return;
+    const key = kind + "|" + [...ids].sort().join("+") + "|" + (text || "");
+    const prev = goods.get(key);
+    goods.set(key, {
+      kind,
+      ids,
+      n: sum ? n + (prev?.n || 0) : Math.max(n, prev?.n || 0),
+      source: [...new Set([...(prev?.source || []), task.name])],
+      text,
+    });
+  };
+  for (const { task: t, goals } of entries) {
+    for (const k of t.keys.filter((k) => k.map === map))
+      for (const id of k.keys)
+        if (!t.objectives.some((o) => o.keys.flat().includes(id)))
+          add(t, "鍵", [id]);
+    for (const o of goals) {
+      for (const ids of o.keys) add(t, "鍵", ids);
+      if (o.need) add(t, "指定品", [], 1, false, o.need);
+      const n = remaining(p, t, o);
+      if (["plantItem", "plantQuestItem", "mark", "useItem"].includes(o.type))
+        add(t, "持込", o.items, n, true);
+      if (o.type.startsWith("find"))
+        add(t, o.fir ? "現地 FIR" : "現地回収", o.items, n, true);
+      if (o.weapons.length) {
+        add(t, "武器", o.weapons);
+        guns =
+          guns === undefined
+            ? o.weapons
+            : guns.filter((g) => o.weapons.includes(g));
+      }
+      for (const group of o.mods) add(t, "パーツ", group);
+      if (o.wear.length) {
+        add(
+          t,
+          "着用",
+          [],
+          1,
+          false,
+          o.wear.map((group) => group.join("+")).join("|"),
+        );
+      }
+      if (o.avoid.length) {
+        add(t, "装備禁止", o.avoid);
+        o.avoid.forEach((id) => avoid.add(id));
+      }
+      if (o.hours.length) {
+        add(
+          t,
+          "時間",
+          [],
+          1,
+          false,
+          o.hours[0] + "時〜" + ((o.hours.at(-1)! + 1) % 24) + "時",
+        );
+        hours =
+          hours === undefined
+            ? o.hours
+            : hours.filter((h) => o.hours.includes(h));
+      }
+    }
+  }
+  if (guns && !guns.length)
+    conflicts.add("全目標に共通の指定武器なし。持ち替えが必要です");
+  if (hours && !hours.length) conflicts.add("指定時間帯が重なりません");
+  for (const { goals } of entries)
+    for (const o of goals)
+      if (o.wear.length && o.wear.every((g) => g.some((id) => avoid.has(id))))
+        conflicts.add("着用必須の装備と禁止条件が重なります");
+  return { goods: [...goods.entries()], conflicts: [...conflicts], guns };
+}
+export function plans(c: Catalog, p: Profile) {
+  const valid = c.tasks.filter(
+    (t) => (t.story ? p.story : p.side) && p.status[t.id] === "active",
+  );
+  const completed = c.tasks.filter(
+    (t) => !t.story && !p.status[t.id] && t.req.length,
+  );
+  return c.maps
+    .filter((m) => validArea(p, m))
+    .map((map) => {
+      let entries = valid
+        .map((task) => ({ task, goals: here(task, p, map.id) }))
+        .filter((e) => e.goals.length);
+      if (p.rank === "所持鍵のみ")
+        entries = entries.filter((e) =>
+          pack([e], p, map.id).goods.every(
+            ([, v]) =>
+              v.kind !== "鍵" || v.ids.some((id) => p.keys.includes(id)),
+          ),
+        );
+      const finishable = new Set(
+        entries
+          .filter(
+            ({ task, goals }) =>
+              !task.story &&
+              task.objectives.every(
+                (o) =>
+                  o.optional ||
+                  !remaining(p, task, o) ||
+                  goals.includes(o) ||
+                  o.type.startsWith("give"),
+              ),
+          )
+          .map((e) => e.task.id),
+      );
+      const count = entries.length;
+      const xp = entries.reduce(
+        (n, e) => n + (finishable.has(e.task.id) ? e.task.xp : 0),
+        0,
+      );
+      const unlock = completed.filter(
+        (t) =>
+          t.req.some(
+            (r) => finishable.has(r.task) && r.status.includes("complete"),
+          ) &&
+          t.req.every((r) =>
+            r.status.includes(
+              finishable.has(r.task) ? "complete" : p.status[r.task],
+            ),
+          ),
+      ).length;
+      const score = {
+        同時進行: count,
+        経験値: xp,
+        Kappa: entries.filter((e) => e.task.kappa).length,
+        ストーリー: entries.filter((e) => e.task.story).length,
+        後続解放: unlock,
+        所持鍵のみ: count,
+      }[p.rank];
+      return { map, entries, xp, unlock, score, count };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.count - a.count ||
+        b.xp - a.xp ||
+        a.map.name.localeCompare(b.map.name),
+    );
+}
+export type Result = "生還" | "死亡" | "ランスルー";
+export function settle(
+  p: Profile,
+  entries: Entry[],
+  changes: Record<string, number>,
+  outcome: Result,
+) {
+  const progress = { ...p.progress };
+  for (const { task: t, goals } of entries)
+    for (const o of goals) {
+      const id = uid(t, o);
+      if (
+        outcome !== "生還" &&
+        ["findQuestItem", "findItem", "extract"].includes(o.type)
+      )
+        continue;
+      if (changes[id])
+        progress[id] = Math.min(
+          o.count,
+          (progress[id] || 0) + Math.max(0, changes[id]),
+        );
+    }
+  return { ...p, progress, chosen: null, packed: [], map: "" };
+}
