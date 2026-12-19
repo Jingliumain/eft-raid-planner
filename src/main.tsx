@@ -21,8 +21,6 @@ import {
   ExternalLink,
   RefreshCw,
   Search,
-  Check,
-  Crosshair,
   ChevronDown,
   AlertTriangle,
   Flag,
@@ -31,7 +29,6 @@ import {
   X,
   Download,
   Upload,
-  Layers,
 } from "lucide-react";
 import {
   modes,
@@ -49,7 +46,6 @@ import {
   visibleGoals,
   here,
   type Task,
-  type Objective,
   type Profile,
   type Mode,
   type Catalog,
@@ -96,7 +92,7 @@ type Store = {
   c: Catalog;
   mode: Mode;
   set: (changes: Partial<Profile>) => void;
-  go: (page: Page) => void;
+  go: (page: Page, status?: State) => void;
   ranked: Plan[];
   plan: Plan;
   entries: Entry[];
@@ -135,10 +131,16 @@ function App() {
     [busy, setBusy] = useState(true),
     [error, setError] = useState(""),
     [saveError, setSaveError] = useState("");
-  const [page, go] = useState<Page>("次の出撃"),
+  const [page, setPage] = useState<Page>("次の出撃"),
+    [taskFilter, setTaskFilter] = useState(""),
     [task, openTask] = useState(""),
     [weapon, setWeapon] = useState(""),
     [item, inspect] = useState("");
+  function go(page: Page, filter?: State) {
+    setPage(page);
+    setTaskFilter(filter || "");
+    window.scrollTo(0, 0);
+  }
   const previous = useRef(0);
   useEffect(() => {
     (async () => {
@@ -393,7 +395,7 @@ function App() {
           {page === "次の出撃" ? (
             <Home />
           ) : page === "タスク" ? (
-            <Tasks />
+            <Tasks initial={taskFilter} />
           ) : page === "ストーリー" ? (
             <Story />
           ) : page === "出撃プラン" ? (
@@ -545,6 +547,11 @@ function Home() {
   ).length;
   const selected = ranked.filter((a) => a.count > 0 || a === plan);
   const area = plan.map;
+  const reports = active.filter(
+    (t) =>
+      !t.story &&
+      visibleGoals(t, p).every((o) => o.optional || o.type.startsWith("give")),
+  );
   return (
     <>
       {!p.setup && (
@@ -572,18 +579,35 @@ function Home() {
       )}
       <div className="stats">
         {[
-          ["進行中", active.length, "タスク"],
+          ["進行中", active.filter((t) => !t.story).length, "タスク"],
           ["受注可能", available.length, "候補"],
           ["完了", done, "/ " + c.tasks.filter((t) => !t.story).length],
           ["出撃先", ranked.filter((a) => a.count).length, "マップ"],
         ].map(([label, n, unit], i) => (
-          <button key={label} onClick={() => go(i === 3 ? "マップ" : "タスク")}>
+          <button
+            key={label}
+            onClick={() =>
+              go(
+                i === 3 ? "マップ" : "タスク",
+                (["active", "available", "complete"] as const)[i],
+              )
+            }
+          >
             <span>{label}</span>
             <strong>{n}</strong>
             <small>{unit}</small>
           </button>
         ))}
       </div>
+      {reports.length > 0 && (
+        <div className="panel">
+          <h2>納品・報告を確認</h2>
+          <p>ゲーム内の報告が済んだら完了にしてください。</p>
+          {reports.map((t) => (
+            <TaskRow key={t.id} t={t} />
+          ))}
+        </div>
+      )}
       <Controls home />
       <div className="dashboard">
         <div className="panel">
@@ -596,8 +620,15 @@ function Home() {
             <div className="empty">
               <Target size={30} />
               <h3>対象の目標がありません</h3>
-              <p>進行中のタスクと表示条件を確認してください。</p>
+              <p>
+                ゲームで受注したタスクを「進行中」にすると出撃先が表示されます。
+              </p>
               <button onClick={() => go("タスク")}>タスクを選ぶ</button>
+              {!!available.length && (
+                <button onClick={() => go("タスク", "available")}>
+                  受注候補を表示 · {available.length}件
+                </button>
+              )}
               <button onClick={() => go("ストーリー")}>章を選ぶ</button>
             </div>
           ) : (
@@ -676,6 +707,33 @@ function Home() {
           )}
         </div>
       )}
+      {p.side &&
+        active.some(
+          (t) =>
+            !t.story &&
+            visibleGoals(t, p).some(
+              (o) => o.type === "findItem" && !o.maps.length,
+            ),
+        ) && (
+          <div className="panel">
+            <h2>どのマップでも探せる物</h2>
+            {active
+              .filter((t) => !t.story)
+              .flatMap((t) =>
+                visibleGoals(t, p)
+                  .filter((o) => o.type === "findItem" && !o.maps.length)
+                  .map((o) => (
+                    <div className="line" key={uid(t, o)}>
+                      <button className="link" onClick={() => openTask(t.id)}>
+                        {t.name}
+                      </button>
+                      　{o.text} · 残り {remaining(p, t, o)}{" "}
+                      {o.fir ? "FIR" : ""}
+                    </div>
+                  )),
+              )}
+          </div>
+        )}
       {active.some((t) => t.story) && p.story && (
         <div className="panel">
           <h2>ストーリーの次の行動</h2>
@@ -736,7 +794,7 @@ function TaskRow({ t, check }: { t: Task; check?: React.ReactNode }) {
           {t.name} {t.kappa && <small className="gold">Kappa</small>}
         </b>
         <small>
-          {c.traders[t.trader] || "Story"}　Lv.{Math.max(t.min, 1)}　
+          {c.traders[t.trader] || "Story"}　Lv.{t.min || "—"}　
           {maps.slice(0, 3).join(" / ")}
           {maps.length > 3 ? " …" : ""}
         </small>
@@ -759,10 +817,10 @@ function TaskRow({ t, check }: { t: Task; check?: React.ReactNode }) {
     </div>
   );
 }
-function Tasks() {
+function Tasks({ initial }: { initial: string }) {
   const { p, c, set } = useStore();
   const [q, setQ] = useState(""),
-    [filter, filterBy] = useState(""),
+    [filter, filterBy] = useState(initial),
     [trader, byTrader] = useState(""),
     [map, byMap] = useState(""),
     [kappa, toggle] = useState(false),

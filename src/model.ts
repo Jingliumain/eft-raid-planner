@@ -204,6 +204,14 @@ export function ancestors(tasks: Task[], p: Profile, ids: string[]) {
 export function gate(t: Task, p: Profile, c: Catalog, time = Date.now()) {
   const missing: string[] = [],
     unknown = [...t.unknown];
+  if (
+    !t.story &&
+    !t.min &&
+    !t.req.length &&
+    !t.traderReq.length &&
+    !t.unknown.length
+  )
+    unknown.push("レベルと前提条件の記載なし。ゲーム内で確認");
   if (p.level < t.min) missing.push("Lv." + t.min + " が必要");
   if (t.faction !== "Any" && t.faction !== p.faction)
     missing.push(t.faction + " 限定");

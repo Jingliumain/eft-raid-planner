@@ -192,3 +192,12 @@ test("save roundtrip and invalid files", () => {
   );
   assert.throws(() => readBackup("{}"));
 });
+
+test("unreported level and requirements must not create a confident unlock", () => {
+  const t = task("no-gates", { min: 0 });
+  assert.equal(gate(t, fresh(), catalog(t)).state, "check");
+  assert.equal(
+    gate(t, mark(fresh(), t.id, "available"), catalog(t)).state,
+    "available",
+  );
+});

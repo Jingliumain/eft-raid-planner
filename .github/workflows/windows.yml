@@ -60,5 +60,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          mv -- *.exe EFT-Raid-Planner-x64-setup.exe
           sha256sum *.exe > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes *.exe SHA256SUMS.txt
