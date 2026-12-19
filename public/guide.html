@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EFT Raid Planner 使い方ガイド</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0e161d;
+        --ink: #eaf0f4;
+        --sub: #b2c3cf;
+        --gold: #f4c580;
+        --mint: #87ddc6;
+        --rule: #344550;
+        --card: #192831;
+        --tip: #122d2d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.82 "Segoe UI",
+          "Yu Gothic UI",
+          "Noto Sans CJK JP",
+          sans-serif;
+        line-break: strict;
+      }
+      section {
+        margin: auto;
+        max-width: 800px;
+        padding: 26px 34px 40px;
+        border-bottom: 1px solid var(--rule);
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--sub);
+        font-size: 12px;
+        letter-spacing: 0.05em;
+      }
+      header {
+        border-bottom: 2px solid var(--gold);
+        padding-bottom: 10px;
+        font-weight: 700;
+        color: var(--gold);
+        letter-spacing: 0.1em;
+      }
+      footer {
+        border-top: 1px solid var(--rule);
+        margin-top: 28px;
+        padding-top: 12px;
+      }
+      a {
+        color: var(--mint);
+        text-underline-offset: 4px;
+      }
+      a:hover,
+      a:focus-visible {
+        color: var(--gold);
+      }
+      h1,
+      h2 {
+        font-size: 28px;
+        line-height: 1.38;
+        margin: 20px 0 12px;
+        letter-spacing: 0.015em;
+      }
+      h3 {
+        font-size: 18px;
+        line-height: 1.5;
+        margin: 23px 0 7px;
+        color: var(--gold);
+      }
+      p {
+        margin: 6px 0 10px;
+      }
+      .lead {
+        color: var(--sub);
+        font-size: 16px;
+      }
+      ol,
+      ul {
+        padding-left: 1.6em;
+        margin: 8px 0;
+      }
+      li {
+        padding-left: 4px;
+        margin: 6px 0;
+      }
+      li::marker {
+        color: var(--gold);
+        font-weight: 700;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        margin: 12px 0 19px;
+      }
+      nav a,
+      .sample,
+      aside {
+        padding: 12px 16px;
+        background: var(--card);
+        border-radius: 7px;
+      }
+      nav a {
+        display: flex;
+        gap: 12px;
+        color: var(--ink);
+        text-decoration: none;
+        align-items: center;
+        font-weight: 600;
+      }
+      nav b {
+        color: var(--gold);
+        font-size: 13px;
+      }
+      aside,
+      .sample {
+        margin: 18px 0 6px;
+      }
+      aside {
+        border-left: 4px solid var(--mint);
+        background: var(--tip);
+      }
+      aside b,
+      .sample b {
+        display: block;
+        color: var(--mint);
+        margin-bottom: 4px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 8px 0;
+        font-size: 14px;
+        line-height: 1.68;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--rule);
+        text-align: left;
+        padding: 9px 10px;
+        vertical-align: top;
+      }
+      th {
+        width: 25%;
+        background: var(--card);
+      }
+      code {
+        font-size: 0.94em;
+        overflow-wrap: anywhere;
+      }
+      .pin {
+        display: inline-grid;
+        place-items: center;
+        vertical-align: middle;
+        margin-right: 6px;
+        width: 23px;
+        height: 23px;
+        border-radius: 50%;
+        color: #111c24;
+        background: #ffd181;
+        font: bold 14px sans-serif;
+      }
+      .key {
+        background: #e0e6eb;
+      }
+      .exit {
+        background: #80ddbc;
+      }
+      .card {
+        background: #121e28;
+        color: #f4f8fb;
+        margin: 12px 0;
+        padding: 12px 16px;
+        max-width: 385px;
+        border-radius: 9px;
+        border: 1px solid #627583;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .card strong {
+        display: block;
+        color: #f4c580;
+        font-size: 15px;
+      }
+      .card small {
+        display: block;
+        color: #bdd1df;
+        font-size: 13px;
+      }
+      @media screen and (max-width: 530px) {
+        nav {
+          grid-template-columns: 1fr;
+        }
+        section {
+          padding: 20px;
+        }
+        h1,
+        h2 {
+          font-size: 23px;
+        }
+      }
+      .quick {
+        display: none;
+      }
+      @media screen {
+        .quick {
+          position: sticky;
+          top: 0;
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 5px 15px;
+          padding: 8px;
+          background: var(--card);
+          border-bottom: 1px solid var(--rule);
+          font-size: 13px;
+        }
+        .quick a {
+          text-decoration: none;
+          font-weight: 700;
+        }
+        section {
+          scroll-margin-top: 42px;
+        }
+      }
+      @page {
+        size: A4;
+        margin: 0;
+      }
+      @media print {
+        :root {
+          color-scheme: light;
+          --bg: white;
+          --ink: #182936;
+          --sub: #425966;
+          --gold: #925411;
+          --mint: #08665d;
+          --tip: #e8f5f2;
+          --rule: #cddbe0;
+          --card: #eff4f6;
+        }
+        body {
+          font-size: 11pt;
+          line-height: 1.78;
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+        section {
+          position: relative;
+          max-width: none;
+          height: 296mm;
+          padding: 16mm 18mm 20mm;
+          break-after: page;
+          border: 0;
+        }
+        section:last-child {
+          break-after: auto;
+        }
+        footer {
+          position: absolute;
+          left: 18mm;
+          right: 18mm;
+          bottom: 12mm;
+        }
+        nav a {
+          padding: 10px 13px;
+        }
+        th,
+        td {
+          padding: 8px 10px;
+        }
+        h3 {
+          margin-top: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="quick" role="navigation" aria-label="章の移動">
+      <a href="#start">はじめに</a><a href="#tasks">タスク</a
+      ><a href="#plan">出撃準備</a><a href="#map">地図と鍵</a
+      ><a href="#items">弾薬</a><a href="#report">帰還後</a
+      ><a href="#backup">復元</a><a href="#help">困ったとき</a>
+    </div>
+    <section id="start">
+      <header><span>EFT RAID PLANNER</span><span>01　/　08</span></header>
+      <h1>はじめての出撃プラン</h1>
+      <p class="lead">
+        ゲームで受注したタスクを登録して、同じレイドで進められる目標と持ち物を確認しましょう。進捗は自分で入力します。ゲームへのログインは不要です。
+      </p>
+      <h3>まずはタスクを1件登録する</h3>
+      <ol>
+        <li>
+          右上でゲームと同じモードを選び、<strong>Lv.</strong>
+          に今のレベルを入力します。Enterで確定し、初回はUSECかBEARを選びます。
+        </li>
+        <li>
+          「進捗を登録」を押し、タスク名を検索します。ゲームで受注済みのものに<strong>「進行中に」</strong>を押します。登録済みなら左側の「タスク」から追加できます。
+        </li>
+        <li>
+          「次の出撃」に戻り、ランキングでマップを選びます。下の「今回のタスク」で、今回行かない目標のチェックを外します。
+        </li>
+        <li>
+          「出撃プランへ」で必要な装備を確認し、「地図を開く」で目的地を確認します。帰還後は「出撃プラン」から結果を記録します。
+        </li>
+      </ol>
+      <aside>
+        <b>例　Ground Zero に行くとき</b>Shooting Cans
+        を受注しているなら、検索して「進行中に」を押します。Ground Zero
+        に未達成の目標があれば候補に出ます。Saving the Mole
+        も受注していれば同じ手順で追加し、両方が「今回のタスク」に並ぶか確認します。
+      </aside>
+      <h3>目的から探す</h3>
+      <nav aria-label="目次">
+        <a href="#tasks"><b>02</b>受注条件と進捗の登録</a>
+        <a href="#plan"><b>03</b>同時進行と持ち物</a>
+        <a href="#map"><b>04</b>地図・鍵・階層の見方</a>
+        <a href="#items"><b>05</b>必要品と弾薬の比較</a>
+        <a href="#report"><b>06</b>帰還後の記録</a>
+        <a href="#backup"><b>07</b>引っ越しと復元</a>
+        <a href="#help"><b>08</b>困ったときの確認手順</a>
+      </nav>
+      <footer>
+        <span>Windows 版　v0.1.2　非公式ガイド</span
+        ><a href="#tasks">次へ　受注条件と進捗 →</a>
+      </footer>
+    </section>
+
+    <section id="tasks">
+      <header>
+        <span>EFT RAID PLANNER　 /　タスク</span><span>02　/　08</span>
+      </header>
+      <h2>今のキャラクターに合わせる</h2>
+      <p class="lead">
+        通常 PvP、PvE、シーズン PvP
+        の進捗は別々です。シーズンはIDごとに分かれます。右上のモードを確認してから入力を始めます。
+      </p>
+      <h3>途中から使い始めるとき</h3>
+      <ol>
+        <li>
+          「設定」の「プレイヤー」で陣営とPrestigeを確認します。トレーダーごとのLL（ロイヤリティレベル）と信頼度は、分かる範囲で入力します。
+        </li>
+        <li>
+          「タスク」でトレーダーやマップを絞り、<strong>報告済み</strong>のタスクの左にチェックを入れます。件数を確認して「完了に」を押します。選び直すときは「解除」です。
+        </li>
+        <li>
+          「前提 ○
+          件も完了」は選択中のタスクと、確認画面に出た前提をまとめて完了にします。分岐や未報告のタスクがあればキャンセルします。
+        </li>
+        <li>
+          受注済みのものを別に選んで「進行中に」を押し、名前を開いて各目標の達成数をゲームに合わせます。右端の「完了」は報告を済ませてから押します。
+        </li>
+      </ol>
+      <h3>受注できるはずなのに候補に出ないとき</h3>
+      <table>
+        <tr>
+          <th>受注可能</th>
+          <td>
+            既知の条件を満たす候補です。実際に受注したら「進行中に」を押します。
+          </td>
+        </tr>
+        <tr>
+          <th>未解放</th>
+          <td>
+            タスク名を押して「解放条件」を確認。レベル、陣営、前提、トレーダーの値などを見直します。
+          </td>
+        </tr>
+        <tr>
+          <th>要確認</th>
+          <td>
+            入力していない条件や、会話などの特殊条件があります。ゲームの表示や詳細の「英語Wiki」を確認します。
+          </td>
+        </tr>
+      </table>
+      <aside>
+        <b>手動設定を取り消す</b
+        >タスク名を開き、上部の進捗を「自動判定」に戻します。目標ごとの達成数は別に残ります。個々の数値を間違えたときは目標欄で直してください。
+      </aside>
+      <footer>
+        <a href="#start">目次へ</a><a href="#plan">次へ　同時進行と持ち物 →</a>
+      </footer>
+    </section>
+
+    <section id="plan">
+      <header>
+        <span>EFT RAID PLANNER　 /　次の出撃</span><span>03　/　08</span>
+      </header>
+      <h2>同じマップで何を進めるか決める</h2>
+      <p class="lead">
+        「次の出撃」で「サブクエスト」と「ストーリー」の対象を選び、左側の優先順を目的に合わせます。ランキングの行を押すと出撃先を固定できます。
+      </p>
+      <table>
+        <tr>
+          <th>同時進行</th>
+          <td>未達成の目標があるタスクの件数が多いマップを優先します。</td>
+        </tr>
+        <tr>
+          <th>経験値</th>
+          <td>
+            そのマップで主要目標を終えられそうなタスクの報酬XPを合計します。レイド中の獲得XPは含みません。
+          </td>
+        </tr>
+        <tr>
+          <th>Kappa ／ ストーリー</th>
+          <td>それぞれKappa対象のタスク、進行中の章を優先します。</td>
+        </tr>
+        <tr>
+          <th>後続解放</th>
+          <td>
+            前提を満たせそうな後続タスク数を比較します。会話や待ち時間など、ほかの条件も確認してください。
+          </td>
+        </tr>
+        <tr>
+          <th>所持鍵のみ</th>
+          <td>
+            登録した鍵で条件を満たすタスクと、鍵の指定がないタスクに絞ります。登録方法は<a
+              href="#items"
+              >05</a
+            >へ。
+          </td>
+        </tr>
+      </table>
+      <h3>今回の分だけを選ぶ</h3>
+      <p>
+        「出撃プラン」の「今回の目標」でチェックを外すと、そのタスクを今回の計画から外せます。受注状態は進行中のままです。「必須品と条件」の数量と、武器・装備・時間帯の組み合わせを確認します。
+      </p>
+      <div class="sample">
+        <b>例　設置用のマーカーを2件で使う</b
+        >各目標で1個ずつ使うなら合計2個。準備済みの品でも必要数が増えるとチェックが外れます。同じ鍵はまとめて表示します。装備の「
+        / 」は候補のどれか、「 + 」は同時に必要な組み合わせです。
+      </div>
+      <h3>出発直前の確認</h3>
+      <p>
+        バッグに入れた品をチェックします。表示されるのは取得した条件が中心です。回復、通常の弾薬、食料などは自分でも確認してください。「チェックをリセット」は準備欄だけ、「自動選択に戻す」は出撃先と目標の選択、準備欄を戻します。
+      </p>
+      <footer>
+        <a href="#start">目次へ</a><a href="#map">次へ　地図と鍵 →</a>
+      </footer>
+    </section>
+
+    <section id="map">
+      <header>
+        <span>EFT RAID PLANNER　 /　マップ</span><span>04　/　08</span>
+      </header>
+      <h2>ピンを読み、鍵と階層を確認する</h2>
+      <p class="lead">
+        「地図を開く」で大きく表示します。ピンにマウスを重ねると説明が出ます。クリックすると説明を開いたまま読めます。閉じるには吹き出しの「×」か地図の余白を押します。
+      </p>
+      <table>
+        <tr>
+          <th><span class="pin">1</span>目標</th>
+          <td>
+            番号は巡回の参考順です。複数の候補地点がある場合もあります。下の一覧で同じ番号の説明を確認できます。
+          </td>
+        </tr>
+        <tr>
+          <th><span class="pin key">K</span>鍵</th>
+          <td>
+            「鍵の場所」をオンにすると、鍵を使う扉に表示されます。鍵を拾える場所は示しません。吹き出しで必要な鍵の名前を読みます。
+          </td>
+        </tr>
+        <tr>
+          <th><span class="pin exit">↗</span>脱出</th>
+          <td>
+            「脱出候補」で切り替えます。今回のレイドで使える出口はゲーム内の脱出リストと照合してください。
+          </td>
+        </tr>
+      </table>
+      <h3>吹き出しの読み方</h3>
+      <div class="card">
+        <strong>Glory to CPSU</strong>Streets of Tarkov にある Prapor
+        の友人のアパートを見つける<small>高さ 7.6</small>
+      </div>
+      <p>
+        上段がタスク名、その下が対象の目標です。「高さ」は地図データの座標値で、建物の階数には対応しません。同じ地点にピンが重なったら拡大し、鍵や脱出候補の表示を一時的にオフにします。
+      </p>
+      <h3>上下の階を見比べる</h3>
+      <ol>
+        <li>
+          ホイールか左上の「＋」「−」で拡大縮小し、ドラッグで移動します。全体に戻すには右上の照準ボタンを押します。
+        </li>
+        <li>
+          階層を選ぶと同じ位置で背景が切り替わります。<strong>ピンは全階分が残ります。</strong>別の階の背景がないマップもあります。
+        </li>
+        <li>
+          「巡回順」の点線は地点間の直線です。壁、通行条件、出現地点、安全性は考慮しません。座標のない目標は地図の下の一覧で確認します。
+        </li>
+      </ol>
+      <footer>
+        <a href="#start">目次へ</a><a href="#items">次へ　必要品と弾薬 →</a>
+      </footer>
+    </section>
+
+    <section id="items">
+      <header>
+        <span>EFT RAID PLANNER　 /　アイテム・鍵・弾薬</span
+        ><span>05　/　08</span>
+      </header>
+      <h2>持っている鍵と使える弾を調べる</h2>
+      <p class="lead">
+        鍵の所持登録は、そのモードで次の出撃にも引き継ぎます。持っている鍵を今回バッグに入れたかどうかは、出撃プランで別に確認します。
+      </p>
+      <h3>扉で必要な鍵を登録する</h3>
+      <ol>
+        <li>地図で「鍵の場所」をオンにし、Kのピンで鍵の名前を確認します。</li>
+        <li>
+          「アイテム・鍵」→「鍵」を開き、名前の一部を検索します。名前を押すと英語名や関連タスクが分かります。
+        </li>
+        <li>
+          実際に所有している鍵の「所持」にチェックします。「所持鍵」で一覧を確認し、使い切った鍵はチェックを外します。
+        </li>
+        <li>
+          「次の出撃」で「所持鍵のみ
+          優先」に切り替えます。候補が減りすぎたら「同時進行
+          優先」に戻して未登録の鍵を確認します。
+        </li>
+      </ol>
+      <aside>
+        <b>「必要品」を使って売却前に確認</b
+        >進行中タスクの回収・納品候補も表示します。FIRはレイド内で発見した扱いが必要な品です。候補が複数なら、実際に納品できる種類と残り個数をゲームでも確認してください。
+      </aside>
+      <h3>指定武器から弾薬を比較する</h3>
+      <p>
+        出撃プランの武器欄で「対応する弾を見る…」から武器を選びます。「弾薬」画面から口径や武器を指定しても調べられます。貫通、威力、初速の列名を押すと大きい順に並びます。
+      </p>
+      <table>
+        <tr>
+          <th>購入条件を満たす</th>
+          <td>
+            設定したトレーダーのLLと完了タスクで候補を絞ります。在庫や購入制限はゲームで確認してください。
+          </td>
+        </tr>
+        <tr>
+          <th>比較欄</th>
+          <td>
+            左のチェックで最大4種類を比較します。「比較解除」で選び直せます。
+          </td>
+        </tr>
+        <tr>
+          <th>アーマー別の目安</th>
+          <td>
+            たとえばC4なら、貫通40以上が○、35〜39が△、35未満が「–」です。実際に貫通する確率は示しません。
+          </td>
+        </tr>
+      </table>
+      <footer>
+        <a href="#start">目次へ</a><a href="#report">次へ　帰還後の記録 →</a>
+      </footer>
+    </section>
+
+    <section id="report">
+      <header>
+        <span>EFT RAID PLANNER　 /　レイド結果</span><span>06　/　08</span>
+      </header>
+      <h2>今回進んだ分だけ記録する</h2>
+      <p class="lead">
+        記録画面に出るのは、今の出撃プランで選んだ目標です。別の出撃先に切り替える前に、ゲームで残った数字を確認します。
+      </p>
+      <ol>
+        <li>
+          「出撃プラン」→「レイド結果を記録」を押し、<strong>生還・死亡・ランスルー</strong>のいずれかを選びます。
+        </li>
+        <li>
+          達成した目標をチェックし、複数回必要なら今回増えた数を入力します。死亡・ランスルーでは回収や脱出が「要再確認」になり、ここでは加算されません。
+        </li>
+        <li>
+          「記録して次の出撃へ」を押します。選択中の出撃先、目標と持ち物のチェックがリセットされ、次の候補が計算されます。
+        </li>
+        <li>
+          ゲームで納品と報告を終えたら「タスク」で対象を「完了」にします。完了した前提に応じて次の候補が変わります。
+        </li>
+      </ol>
+      <div class="sample">
+        <b>例　5体のうち、出撃前に2体、今回さらに2体</b
+        >「レイド結果」に入力するのは
+        <strong>2</strong
+        >。記録後の合計は4、残りは1です。「タスク」で名前を押して直接直す場合は、累計の
+        <strong>4</strong> を入力します。
+      </div>
+      <h3>ストーリーの進行が違う場合</h3>
+      <p>
+        「ストーリー」で現在の章を「進行中に」すると、次の未達成の主要目標を表示します。「目標を見る」で終わった目標にチェックを入れます。会話や分岐はゲームを優先してください。
+      </p>
+      <p>
+        同時に進められる目標があれば「全目標を表示（ネタバレあり）」を開き、対象の「並行目標に追加」を押します。未着手の追加目標は「追加分から外す」で戻せます。
+      </p>
+      <aside>
+        <b>失敗やリセットがあったら</b
+        >ゲームで状態を確認し、タスク詳細で目標の数と進捗をそれぞれ修正します。死亡だけでタスク全体を「失敗」にはしません。
+      </aside>
+      <footer>
+        <a href="#start">目次へ</a><a href="#backup">次へ　引っ越しと復元 →</a>
+      </footer>
+    </section>
+
+    <section id="backup">
+      <header>
+        <span>EFT RAID PLANNER　 /　設定</span><span>07　/　08</span>
+      </header>
+      <h2>更新・引っ越し前に進捗を守る</h2>
+      <p class="lead">
+        進捗は端末内に保存されます。ほかのPCや開発用ブラウザとは自動で同期しません。「設定」の「バックアップと復元」で移動できます。
+      </p>
+      <h3>更新前にファイルを残す</h3>
+      <ol>
+        <li>
+          現在のPCで「JSONで保存」を押し、保存先にファイルができたことを確認します。通常
+          PvP、PvE、シーズン別の登録済みデータをまとめて保存します。
+        </li>
+        <li>
+          日付とPC名を付けて保管します。例として
+          <code>mainpc-2026-12-20.json</code>
+          のようにしておくと、どれが新しいか見分けやすくなります。
+        </li>
+        <li>
+          同じPCで更新する場合はアプリを閉じ、新版のインストーラーを実行します。起動してモードと進捗が合っていれば、そのまま使えます。
+        </li>
+      </ol>
+      <h3>別のPCで使う・バックアップから戻す</h3>
+      <p>
+        復元先にも記録があれば、先に別名で書き出します。「読み込む」で保存したJSONを選び、現在と復元後の進行中・完了件数を比較します。<strong
+          >「削除」と表示されたモードは復元後に残りません。</strong
+        >
+        内容が違う場合はキャンセルします。
+      </p>
+      <p>
+        「復元しました」と表示されたら、モードを切り替えてレベルと進行中のタスクを確認します。保存に失敗した場合、復元前の状態が維持されます。
+      </p>
+      <aside>
+        <b>間違ったファイルを復元したとき</b
+        >次の取り込みをする前に「取り込み前のJSONを保存」を押します。書き出したファイルを「読み込む」で戻します。端末に残る退避データは直前の成功分1回だけです。初期化前には必ず自分で保存してください。
+      </aside>
+      <h3>TarkovTracker から移る場合</h3>
+      <p>
+        先に対象モードを選び、「読み込む」で対応するJSONを指定します。認識できた完了・失敗を現在のモードに統合し、同じタスクの状態を上書きします。目標ごとの進捗、レベルや鍵は別途確認します。
+      </p>
+      <footer>
+        <a href="#start">目次へ</a><a href="#help">次へ　困ったとき →</a>
+      </footer>
+    </section>
+
+    <section id="help">
+      <header>
+        <span>EFT RAID PLANNER　 /　トラブル対応</span><span>08　/　08</span>
+      </header>
+      <h2>困ったときの確認手順</h2>
+      <h3>インストール時にWindowsの警告が出る</h3>
+      <p>
+        v0.1.2 は未署名です。警告が出たら実行をいったん止め、配布元が GitHub の
+        <strong>Jingliumain/eft-raid-planner</strong>
+        であることを確認します。同じリリースの
+        <code>EFT-Raid-Planner-x64-setup.exe</code> と
+        <code>SHA256SUMS.txt</code> を保存します。
+      </p>
+      <p>保存フォルダでPowerShellを開き、次のコマンドを実行します。</p>
+      <div class="sample">
+        <code
+          >Get-FileHash .\EFT-Raid-Planner-x64-setup.exe -Algorithm SHA256</code
+        >
+      </div>
+      <p>
+        Hashの値をテキストの先頭の値と照合します。大文字・小文字は区別しません。一致は配布物との同一性を確認するものです。配布元に疑問がある、値が違う、脅威が検出された場合は実行しないでください。
+      </p>
+      <h3>アプリを開いた後のチェックリスト</h3>
+      <table>
+        <tr>
+          <th>候補が出ない</th>
+          <td>
+            「進行中」の登録、現在のレベル、未達成の目標、サブクエストとストーリーのチェックを順に確認。所持鍵の絞り込みも解除します。納品や会話だけが残っている場合は詳細を確認します。
+          </td>
+        </tr>
+        <tr>
+          <th>ピンが出ない</th>
+          <td>
+            出撃先と「今回の目標」を確認し、全体表示に戻します。座標データのない目標は地図下に表示されます。
+          </td>
+        </tr>
+        <tr>
+          <th>読み込みに失敗</th>
+          <td>
+            各モードと地図の初回取得には接続が必要です。ネットに再接続して「再試行」か「データ更新」を押します。取得済みの内容はオフラインでも参照できます。
+          </td>
+        </tr>
+        <tr>
+          <th>進捗が違う</th>
+          <td>
+            モード、シーズン、使用しているPCを確認します。保存に失敗したら閉じる前に「JSONで保存」を試します。初期化は避けてください。
+          </td>
+        </tr>
+        <tr>
+          <th>復元できない</th>
+          <td>
+            ファイルがこのアプリのバックアップか、対応する外部形式かを確認します。項目が欠けている場合は元の端末で再度書き出してください。
+          </td>
+        </tr>
+      </table>
+      <footer>
+        <a href="#start">目次へ</a><span>EFT Raid Planner　 /　v0.1.2</span>
+      </footer>
+    </section>
+  </body>
+</html>

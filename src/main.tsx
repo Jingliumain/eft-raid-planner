@@ -125,6 +125,30 @@ const queueSave = saveQueue((next, previous) =>
     : replaceProfiles(previous, next),
 );
 const resetSelection = { chosen: null, packed: [] };
+function HelpButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="help-button"
+      >
+        <BookOpen size={16} />
+        使い方
+      </button>
+      {open && (
+        <Modal title="使い方ガイド" close={() => setOpen(false)}>
+          <iframe
+            title="EFT Raid Planner 操作ガイド"
+            className="guide"
+            src="/guide.html"
+          />
+        </Modal>
+      )}
+    </>
+  );
+}
 function App() {
   const [mode, changeMode] = useState<Mode>("regular"),
     [catalog, setCatalog] = useState<Catalog>(),
@@ -232,6 +256,7 @@ function App() {
         <img src="/mark.svg" />
         <h1>EFT Raid Planner</h1>
         {selector}
+        <HelpButton />
         <p>
           {busy ? "タスクとマップを準備しています…" : error || "データなし"}
         </p>
@@ -395,6 +420,7 @@ function App() {
                 }}
               />
             </label>
+            <HelpButton />
             <button aria-label="設定" onClick={() => go("設定")}>
               <Gear size={16} />
             </button>
@@ -1893,7 +1919,7 @@ function Settings() {
       <div className="panel">
         <h2>データとクレジット</h2>
         <p>
-          v0.1.1　非公式の無料ファンツールです。Battlestate Games
+          v0.1.2　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
         <p>

@@ -30,7 +30,41 @@ function loadSvg(url: string) {
     );
   return files.get(url)!;
 }
-type Pin = Point & { label: string; index: number };
+type Pin = Point & { title: string; goal: string; index: number };
+
+// Leaflet positions the centre of the tooltip on the marker. Move it above
+// or below the pin without panning the map or overflowing the compact map.
+function placeTip(map: L.Map, tooltip: L.Tooltip) {
+  const box = tooltip.getElement();
+  const position = tooltip.getLatLng();
+  if (!box || !position) return;
+  const { x, y } = map.latLngToContainerPoint(position);
+  const { x: width, y: height } = map.getSize();
+  const w = box.offsetWidth,
+    h = box.offsetHeight;
+  const clamp = (v: number, limit: number) =>
+    Math.max(8, Math.min(v, limit - 8));
+  const left = clamp(x - w / 2, width - w);
+  const top = clamp(y >= h + 28 ? y - h - 20 : y + 20, height - h);
+  box.style.translate = left - x + w / 2 + "px " + (top - y + h / 2) + "px";
+}
+function pinText(title: string, detail?: string, height?: number) {
+  const box = document.createElement("div");
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+  box.append(heading);
+  if (detail) {
+    const description = document.createElement("div");
+    description.textContent = detail;
+    box.append(description);
+  }
+  if (Number.isFinite(height)) {
+    const note = document.createElement("small");
+    note.textContent = "高さ " + height!.toFixed(1);
+    box.append(note);
+  }
+  return box;
+}
 const colors = [
   "#ffd181",
   "#8de5ff",
@@ -64,13 +98,15 @@ export function MapView({
     entries.forEach(({ task, goals }, index) =>
       goals.forEach((o) => {
         for (const p of o.points.filter((p) => p.map === area.id)) {
-          const label = task.name + " · " + o.text;
           if (
             !points.some(
-              (a) => a.label === label && Math.hypot(p.x - a.x, p.z - a.z) < 4,
+              (a) =>
+                a.title === task.name &&
+                a.goal === o.text &&
+                Math.hypot(p.x - a.x, p.z - a.z) < 4,
             )
           )
-            points.push({ ...p, label, index });
+            points.push({ ...p, title: task.name, goal: o.text, index });
         }
       }),
     );
@@ -121,12 +157,31 @@ export function MapView({
     });
 
     mapRef.current = map;
+    let activeTip: L.Tooltip | undefined;
+    let popup: L.Popup | undefined;
+    map.on("tooltipopen", ({ tooltip }) => {
+      activeTip = tooltip;
+      placeTip(map, tooltip);
+    });
+    map.on("tooltipclose", ({ tooltip }) => {
+      if (activeTip === tooltip) activeTip = undefined;
+    });
+    map.on("popupopen", (e) => {
+      popup = e.popup;
+    });
+    map.on("popupclose", () => {
+      popup = undefined;
+    });
+    map.on("moveend", () => {
+      if (activeTip) placeTip(map, activeTip);
+    });
     const fit = () =>
       map.fitBounds(bounds, { padding: [12, 12], animate: false });
     reset.current = fit;
     fit();
     const ro = new ResizeObserver(() => {
       map.invalidateSize({ animate: false });
+      popup?.update();
     });
     ro.observe(ref.current);
     return () => {
@@ -186,18 +241,14 @@ export function MapView({
   }, [area.id, compact, g, bounds, floor]);
   useEffect(() => {
     const pins = L.layerGroup().addTo(mapRef.current!);
-    const tip = (s: string) => {
-      const el = document.createElement("span");
-      el.textContent = s;
-      return el;
-    };
     function dot(
       p: Point,
       color: string,
-      label: string,
+      title: string,
       value: string,
       size: number,
-      dim = false,
+      detail?: string,
+      height?: number,
     ) {
       if (
         !Number.isFinite(p.x) ||
@@ -219,24 +270,58 @@ export function MapView({
           "</b>",
         iconSize: [size, size],
       });
-      L.marker(xy(p), {
+      const marker = L.marker(xy(p), {
         icon,
-        opacity: dim ? 0.42 : 1,
         zIndexOffset: size * 100,
       })
-        .bindTooltip(tip(label))
-        .bindPopup(tip(label))
+        .bindTooltip(pinText(title, detail, height), {
+          className: "pin-info",
+          direction: "center",
+          opacity: 1,
+        })
+        .bindPopup(pinText(title, detail, height), {
+          className: "pin-info",
+          minWidth: 165,
+          maxWidth: 410,
+          maxHeight: compact ? 148 : 265,
+          autoPanPadding: [10, 12],
+          offset: [0, -8],
+        })
         .addTo(pins);
+      marker
+        .getElement()
+        ?.setAttribute(
+          "aria-label",
+          [title, detail].filter(Boolean).join(" · "),
+        );
+      marker.on("popupopen", () => marker.closeTooltip());
+      marker.on("tooltipopen", () => {
+        if (marker.isPopupOpen()) marker.closeTooltip();
+      });
     }
     if (exits)
       area.exits
         .filter((e) => e.faction !== "scav")
         .forEach((e) =>
-          dot(e.position, "#71dfc2", e.name + " · " + e.faction, "↗", 19),
+          dot(
+            e.position,
+            "#71dfc2",
+            e.name,
+            "↗",
+            19,
+            "脱出候補 · " + e.faction,
+          ),
         );
     if (doors)
       area.locks.forEach((e) =>
-        dot(e.position, "#f0f3f4", c.items[e.key]?.name || "施錠扉", "K", 16),
+        dot(
+          e.position,
+          "#f0f3f4",
+          c.items[e.key]?.name || "鍵の名前不明",
+          "K",
+          16,
+          "施錠扉 · 必要な鍵",
+        ),
       );
     if (route)
       L.polyline(data.map(xy), {
@@ -249,9 +334,11 @@ export function MapView({
       dot(
         p,
         colors[p.index % colors.length],
-        p.label + (p.y != null ? " / 高さ " + p.y.toFixed(1) : ""),
+        p.title,
         String(i + 1),
         26,
+        p.goal,
+        p.y,
       ),
     );
     return () => {
@@ -310,7 +397,11 @@ export function MapView({
         </button>
         {msg && <span className="mapmsg">{msg}</span>}
         <small className="credit">
-          © {g?.svgPath ? g.author + " · CC BY-NC-SA 4.0 · " : ""}tarkov.dev
+          ©{" "}
+          {g?.svgPath
+            ? (g.author ? g.author + " · " : "") + "CC BY-NC-SA 4.0 · "
+            : ""}
+          tarkov.dev
         </small>
       </div>
       {!compact && (
@@ -321,7 +412,7 @@ export function MapView({
           {data.map((a, i) => (
             <div className="line" key={i}>
               <b style={{ color: colors[a.index % colors.length] }}>{i + 1}</b>{" "}
-              {a.label}
+              {a.title} · {a.goal}
             </div>
           ))}
           {entries.flatMap((e) =>

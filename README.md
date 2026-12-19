@@ -4,6 +4,16 @@ Escape from Tarkov で次のレイドを決めるための日本語 Windows ア�
 
 たとえば「タスク」で Shooting Cans を「進行中」にすると、「次の出撃」に Ground Zero が現れます。「出撃プランへ」を開くと、今回の目標と持ち物を確認できます。
 
+## 詳しい使い方
+
+**[日本語の操作ガイドを開く（PDF・全8ページ）](https://github.com/Jingliumain/eft-raid-planner/releases/latest/download/EFT-Raid-Planner-Guide-ja.pdf)**
+
+アプリの右上の「使い方」から同じ内容をオフラインで読めます。目次から目的の章へ移動できます。
+
+- **01〜03** 初回登録、受注条件の確認、複数タスクの組み合わせ、必須品チェック
+- **04〜05** 地図のピンと階層、所持鍵の登録、指定武器の弾薬比較
+- **06〜08** レイド結果の入力例、進捗の引っ越し・復元、Windows 警告やデータ更新のトラブル対応
+
 ## インストール
 
 [GitHub Releases](https://github.com/Jingliumain/eft-raid-planner/releases) から Windows x64 用の `EFT-Raid-Planner-x64-setup.exe` と `SHA256SUMS.txt` を同じフォルダに保存します。そのフォルダで PowerShell を開き、次のコマンドを実行してください。
@@ -44,6 +54,8 @@ npm run tauri build -- --bundles nsis
 ```
 
 ブラウザでの開発は `npm run dev` を使います。開発用データは IndexedDB に別保存されます。`npm run smoke` は同梱の合成データを使います。実APIで確認する場合は環境変数 `LIVE_API=1` を設定してください。GitHub Actions では手動実行時にのみ実APIを使う別ジョブを起動します。GitHub Actions で Windows ビルドと起動を確認し、バージョンタグでリリースします。
+
+ガイドの原稿は [public/guide.html](public/guide.html) です。Chromium と Noto Sans CJK JP を用意し、`npm run guide` で印刷用 PDF を `.cache/guide/` に出力できます。
 
 ## クレジット
 

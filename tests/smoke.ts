@@ -27,6 +27,12 @@ const search = page.getByRole("searchbox");
 try {
   await page.goto("http://127.0.0.1:1420");
   await page.locator("header").waitFor({ timeout: 120000 });
+  await button("使い方").click();
+  const guide = page.frameLocator("iframe.guide");
+  await guide.getByRole("link", { name: "地図と鍵", exact: true }).click();
+  await guide.locator("#map:target").waitFor();
+  assert.equal(await guide.locator("section").count(), 8);
+  await button("閉じる").click();
   await page.screenshot({ path: ".cache/start.png" });
   await button("進捗を登録").click();
   for (const q of ["Shooting Cans", "Debut", "Saving the Mole"]) {
@@ -51,6 +57,47 @@ try {
   await button("地図を開く").click();
   await page.locator(".pin").first().waitFor();
   const image = page.locator("img.leaflet-image-layer");
+  if (offline) {
+    await page.setViewportSize({ width: 880, height: 660 });
+    await button("鍵の場所").click();
+    const canvas = page.locator(".mapcanvas");
+    const tip = page.locator(".leaflet-tooltip.pin-info");
+    const popup = page.locator(".leaflet-popup-content");
+    for (const label of ["Shooting Cans", "施錠扉", "脱出候補"]) {
+      const point = page
+        .locator(".pin")
+        .and(page.getByRole("button", { name: new RegExp(label) }))
+        .first();
+      await point.hover();
+      await tip.waitFor();
+      const box = (await tip.boundingBox())!,
+        frame = (await canvas.boundingBox())!;
+      assert(
+        box.width >= 165 &&
+          box.x >= frame.x &&
+          box.x + box.width <= frame.x + frame.width,
+      );
+      assert(box.y >= frame.y && box.y + box.height <= frame.y + frame.height);
+      if (label === "Shooting Cans") {
+        assert(box.width >= 320 && box.height < 150);
+        assert.match(await tip.innerText(), /高さ 7.6/);
+      }
+      const labelText = await tip.innerText();
+      await point.click();
+      await popup.waitFor();
+      await tip.waitFor({ state: "hidden" });
+      assert.equal(await popup.innerText(), labelText);
+      assert((await popup.boundingBox())!.width >= 165);
+      await page.locator(".leaflet-popup-close-button").click();
+      await popup.waitFor({ state: "detached" });
+    }
+    await button("鍵の場所").click();
+    await page.setViewportSize({ width: 1330, height: 880 });
+    await page.waitForFunction(
+      () => document.querySelector(".mapcanvas")!.clientWidth > 900,
+    );
+    await page.waitForTimeout(250);
+  }
   const before = await image.boundingBox();
   await page.locator(".leaflet-control-zoom-in").click();
   await page.waitForFunction(

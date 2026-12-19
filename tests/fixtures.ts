@@ -15,7 +15,9 @@ const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
       markerItem: i ? "beacon" : undefined,
       requiredKeys: i ? [["room"]] : [],
       maps: [area],
-      zones: [{ map: area, position: { x: 20 + i * 24, z: 25 + i * 18 } }],
+      zones: [
+        { map: area, position: { x: 20 + i * 24, z: 25 + i * 18, y: 7.6 } },
+      ],
     },
   ],
 }));
@@ -64,7 +66,8 @@ const records: Record<string, unknown> = {
 const translations: Record<string, unknown> = {
   maps: { name: "Ground Zero" },
   tasks: {
-    goal0: "試験地点に到達",
+    goal0:
+      "Streets of Tarkov で目的の建物を調べて友人のアパートの場所を確認する",
     goal1: "第一地点に設置",
     goal2: "第二地点に設置",
   },
