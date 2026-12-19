@@ -176,7 +176,7 @@ export function mark(
   else delete status[id];
   if (state === "complete") completedAt[id] = now;
   else delete completedAt[id];
-  return { ...p, status, completedAt, chosen: null, packed: [] };
+  return { ...p, status, completedAt };
 }
 export function ancestors(tasks: Task[], p: Profile, ids: string[]) {
   const todo = [...ids],
@@ -490,4 +490,43 @@ export function settle(
         );
     }
   return { ...p, progress, chosen: null, packed: [], map: "" };
+}
+
+// User changes should only invalidate preparation that is no longer applicable.
+export function reconcile(
+  c: Catalog,
+  previous: Profile,
+  next: Profile,
+): Profile {
+  if (next.chosen === null && !next.packed.length) return next;
+  const before = plans(c, previous);
+  const old = before.find((r) => r.map.id === previous.map) || before[0];
+  const after = plans(c, next);
+  const area = after.find((r) => r.map.id === (next.map || old?.map.id));
+  if (!area || area.map.id !== old?.map.id)
+    return { ...next, map: area?.map.id || "", chosen: null, packed: [] };
+  const chosen =
+    next.chosen?.filter((id) => area.entries.some((e) => e.task.id === id)) ??
+    null;
+  const quantities = (
+    entries: Entry[],
+    profile: Profile,
+    selection: string[] | null,
+  ) => {
+    const selected = entries.filter(
+      (e) => !selection || selection.includes(e.task.id),
+    );
+    return new Map(
+      pack(selected, profile, area.map.id).goods.map(([k, v]) => [
+        area.map.id + k,
+        v.n,
+      ]),
+    );
+  };
+  const oldCounts = quantities(old.entries, previous, previous.chosen);
+  const newCounts = quantities(area.entries, next, chosen);
+  const packed = next.packed.filter(
+    (k) => newCounts.has(k) && newCounts.get(k)! <= (oldCounts.get(k) ?? 0),
+  );
+  return { ...next, map: area.map.id, chosen, packed };
 }

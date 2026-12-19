@@ -2,13 +2,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import Database from "@tauri-apps/plugin-sql";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  fresh,
-  ranks,
-  modes,
   type Area,
   type Mode,
   type Catalog,
-  type Profile,
   type Item,
   type Objective,
   type Task,
@@ -25,20 +21,35 @@ function sqlite() {
   }));
 }
 let webdb: Promise<IDBDatabase> | undefined;
-async function local(key: string, value?: string): Promise<string | undefined> {
-  const d = await (webdb ??= new Promise<IDBDatabase>((resolve, reject) => {
+async function webDatabase() {
+  return (webdb ??= new Promise<IDBDatabase>((resolve, reject) => {
     const r = indexedDB.open("raid-planner", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("kv");
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   }));
+}
+async function local(
+  key: string,
+  value?: string,
+  previous?: string,
+): Promise<string | undefined> {
+  const d = await webDatabase();
   return new Promise((resolve, reject) => {
     const tx = d.transaction(
       "kv",
       value === undefined ? "readonly" : "readwrite",
     );
-    const store = tx.objectStore("kv"),
+    const store = tx.objectStore("kv");
+    let req: IDBRequest;
+    try {
+      if (previous !== undefined) store.put(previous, "profiles:previous");
       req = value === undefined ? store.get(key) : store.put(value, key);
+    } catch (error) {
+      tx.abort();
+      reject(error);
+      return;
+    }
     tx.oncomplete = () => resolve(req.result as string);
     tx.onabort = () => reject(tx.error);
   });
@@ -60,6 +71,21 @@ export async function put(key: string, value: string) {
     await sqlite()
   ).execute("INSERT OR REPLACE INTO kv(k,v) VALUES ($1,$2)", [key, value]);
 }
+// Keep the recovery copy and replacement in one durable transaction.
+export async function replaceProfiles(previous: string, next: string) {
+  if (!native) {
+    await local("profiles", next, previous);
+    return;
+  }
+  await (
+    await sqlite()
+  ).execute(
+    "INSERT OR REPLACE INTO kv(k,v) VALUES ('profiles:previous',$1),('profiles',$2)",
+    [previous, next],
+  );
+}
+export { readBackup, type Archive } from "./backup";
+
 export async function download(url: string) {
   if (native) return invoke<string>("download", { source: url });
   const r = await fetch(
@@ -121,6 +147,7 @@ export async function fetchCatalog(mode: Mode, old?: Catalog) {
       m.geometry = old?.maps.find((x) => x.id === m.id)?.geometry;
   }
   c.warnings = warnings;
+  if (!validCatalog(c, mode)) throw Error("カタログの形式が不正です");
   return c;
 }
 // External records vary between task kinds. Reduce them to the local model before caching.
@@ -381,52 +408,99 @@ function storyText(s: string) {
       "$1 から生還するか、3回訪れる",
     );
 }
-export type Archive = { version: 1; profiles: Record<string, Profile> };
-export function readBackup(raw: string): Archive {
-  const a = JSON.parse(raw);
-  if (a?.version !== 1 || !a.profiles || !Object.keys(a.profiles).length)
-    throw Error("EFT Raid Planner のバックアップを指定してください");
-  const profiles: Record<string, Profile> = {};
-  for (const [key, v] of Object.entries(a.profiles)) {
-    if (
-      !Object.keys(modes).includes(key) &&
-      !/^pvp-season:[a-z0-9-]+$/i.test(key)
-    )
-      throw Error("モードが不正です");
-    const p = Object.assign(fresh(), v);
-    const dict = (d: any, check: (n: any) => boolean) =>
-      d &&
-      typeof d === "object" &&
-      !Array.isArray(d) &&
-      Object.entries(d).every(
-        ([k, n]) =>
-          /^[a-z0-9_/-]+$/i.test(k) &&
-          !["__proto__", "constructor"].includes(k) &&
-          check(n),
-      );
-    const strings = (xs: any) =>
-      Array.isArray(xs) && xs.every((x) => typeof x === "string");
-    if (
-      !Number.isInteger(p.level) ||
-      p.level < 1 ||
-      p.level > 100 ||
-      !["USEC", "BEAR"].includes(p.faction) ||
-      !ranks.includes(p.rank) ||
-      !dict(p.status, (n) =>
-        ["active", "available", "complete", "failed", "locked"].includes(n),
-      ) ||
-      ![p.ll, p.rep, p.progress, p.completedAt].every((x) =>
-        dict(x, Number.isFinite),
-      ) ||
-      !strings(p.keys) ||
-      !strings(p.packed) ||
-      (p.chosen !== null && !strings(p.chosen)) ||
-      typeof p.map !== "string" ||
-      !Number.isInteger(p.prestige) ||
-      ![p.story, p.side, p.setup].every((x) => typeof x === "boolean")
-    )
-      throw Error("進捗データが不正です");
-    profiles[key] = p;
+
+// Both cached and newly normalized records must be usable by plans and the map.
+function validCatalog(c: Catalog, mode: Mode): boolean {
+  const dict = (x: unknown) =>
+    !!x && typeof x === "object" && !Array.isArray(x);
+  const strings = (x: unknown) =>
+    Array.isArray(x) && x.every((a) => typeof a === "string");
+  const groups = (x: unknown) => Array.isArray(x) && x.every(strings);
+  const validArea = (m: Area) => {
+    const g = m.geometry;
+    return (
+      typeof m.id === "string" &&
+      typeof m.name === "string" &&
+      Number.isFinite(m.min) &&
+      Number.isFinite(m.max) &&
+      Array.isArray(m.exits) &&
+      m.exits.every((e) => dict(e.position)) &&
+      Array.isArray(m.locks) &&
+      m.locks.every((l) => dict(l.position)) &&
+      (!g ||
+        (g.bounds?.length === 2 &&
+          g.bounds.every((b) => b.length === 2 && b.every(Number.isFinite)) &&
+          (g.layers == null ||
+            (Array.isArray(g.layers) && g.layers.every(dict)))))
+    );
+  };
+  const validGoal = (o: Objective) =>
+    typeof o.id === "string" &&
+    typeof o.text === "string" &&
+    typeof o.type === "string" &&
+    Number.isFinite(o.count) &&
+    strings(o.maps) &&
+    strings(o.items) &&
+    strings(o.weapons) &&
+    groups(o.keys) &&
+    groups(o.mods) &&
+    groups(o.wear) &&
+    strings(o.avoid) &&
+    Array.isArray(o.hours) &&
+    Array.isArray(o.points) &&
+    o.points.every(dict);
+  const validTask = (t: Task) =>
+    typeof t.id === "string" &&
+    typeof t.name === "string" &&
+    typeof t.en === "string" &&
+    strings(t.excludes) &&
+    strings(t.unknown) &&
+    Array.isArray(t.req) &&
+    t.req.every((r) => r.task && strings(r.status)) &&
+    Array.isArray(t.traderReq) &&
+    t.traderReq.every(dict) &&
+    Array.isArray(t.keys) &&
+    t.keys.every((k) => strings(k.keys)) &&
+    Array.isArray(t.objectives) &&
+    t.objectives.every(validGoal);
+  if (
+    !c ||
+    !Number.isFinite(c.updated) ||
+    !strings(c.warnings) ||
+    !dict(c.traders) ||
+    !dict(c.items)
+  )
+    return false;
+  if (mode === "pvp-season" && (!c.season || typeof c.season !== "string"))
+    return false;
+  const items = Object.values(c.items);
+  return (
+    items.some((i) => i.ammo) &&
+    items.every(
+      (i) =>
+        typeof i.id === "string" &&
+        typeof i.name === "string" &&
+        typeof i.short === "string" &&
+        Array.isArray(i.offers) &&
+        i.offers.every(dict),
+    ) &&
+    Array.isArray(c.maps) &&
+    c.maps.length > 0 &&
+    c.maps.every(validArea) &&
+    Array.isArray(c.tasks) &&
+    c.tasks.length > 0 &&
+    c.tasks.every(validTask)
+  );
+}
+export function readCatalog(
+  raw: string | undefined,
+  mode: Mode,
+): Catalog | undefined {
+  if (!raw) return;
+  try {
+    const c: Catalog = JSON.parse(raw);
+    return validCatalog(c, mode) ? c : undefined;
+  } catch {
+    return;
   }
-  return { version: 1, profiles };
 }

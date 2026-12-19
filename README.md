@@ -2,9 +2,19 @@
 
 Escape from Tarkov で次のレイドを決めるための日本語 Windows アプリです。進行中のタスクをマップ別にまとめ、持ち込む物と現地の目標を表示します。個人制作の非公式ツールです。
 
+たとえば「タスク」で Shooting Cans を「進行中」にすると、「次の出撃」に Ground Zero が現れます。「出撃プランへ」を開くと、今回の目標と持ち物を確認できます。
+
 ## インストール
 
-[GitHub Releases](https://github.com/Jingliumain/eft-raid-planner/releases) から Windows x64 用の `setup.exe` を取得して実行してください。初回のデータ取得にはインターネット接続が必要です。署名なしのため Windows が警告を表示する場合があります。配布元と SHA256SUMS.txt を確認してください。
+[GitHub Releases](https://github.com/Jingliumain/eft-raid-planner/releases) から Windows x64 用の `EFT-Raid-Planner-x64-setup.exe` と `SHA256SUMS.txt` を同じフォルダに保存します。そのフォルダで PowerShell を開き、次のコマンドを実行してください。
+
+```powershell
+Get-FileHash .\EFT-Raid-Planner-x64-setup.exe -Algorithm SHA256
+```
+
+表示された Hash と、同じリリースの `SHA256SUMS.txt` の先頭にある値が一致することを確認してから実行してください。英字の大文字・小文字は区別しません。署名がないため Windows が警告を表示する場合があります。初回のデータ取得にはインターネット接続が必要です。
+
+## 使い方
 
 1. 右上でモードとレベル、初回画面で陣営を設定します。設定からトレーダーのLL・信頼度、Prestigeも登録できます。
 2. 「タスク」で完了済みと進行中を登録します。複数選択で一括登録でき、確定した前提の候補も確認できます。受注可能表示は推定です。会話や特殊条件はゲーム内で確認し、詳細から手動修正できます。
@@ -16,7 +26,7 @@ Escape from Tarkov で次のレイドを決めるための日本語 Windows ア�
 ## データと制約
 
 - 進捗は通常PvP、PvE、シーズンID別で、Windowsのアプリ設定ディレクトリ内の SQLite に保存します。ゲームへのログインやログの監視はありません。モードごとに初回と24時間経過後の起動・切り替え時にデータを取得します。キャッシュ済みの内容はオフラインでも参照できます。地図は初回表示時に取得します。
-- 「設定」で全モードのJSONを書き出せます。復元は全モードを置き換えます。TarkovTrackerの一部のバックアップ形式からは、選択モードの認識できた完了・失敗のみ統合できます。
+- 「設定」で全モードのJSONを書き出せます。復元は全モードを置き換えます。確認画面で件数と削除対象を確認してください。復元や取り込みに成功すると、それまでの進捗を1回分だけ端末に退避します。「取り込み前のJSONを保存」で書き出し、「読み込む」で戻せます。TarkovTrackerの一部のバックアップ形式からは、選択モードの認識できた完了・失敗のみ統合できます。
 - タスク報酬、受注条件、必要品、価格、座標はコミュニティデータに依存します。翻訳のない目標やストーリーは英語を含みます。経験値・後続解放・弾薬の対アーマー表示は比較用の推定です。地図に背景データがない場所では概略表示になります。
 - ゲーム内の情報を優先してください。Battlestate Games との提携はありません。
 
@@ -27,11 +37,13 @@ Node.js 24、Rust stable、[Tauri 2 の前提環境](https://v2.tauri.app/start/
 ```sh
 npm ci
 npm test
+npx playwright install chromium
+npm run smoke
 npm run tauri dev
 npm run tauri build -- --bundles nsis
 ```
 
-ブラウザでの開発は `npm run dev` を使います。開発用データは IndexedDB に別保存されます。Chromiumを導入して `npm run smoke` を実行すると実APIに接続してテストします。GitHub Actions で Windows ビルドと起動を確認し、バージョンタグでリリースします。
+ブラウザでの開発は `npm run dev` を使います。開発用データは IndexedDB に別保存されます。`npm run smoke` は同梱の合成データを使います。実APIで確認する場合は環境変数 `LIVE_API=1` を設定してください。GitHub Actions では手動実行時にのみ実APIを使う別ジョブを起動します。GitHub Actions で Windows ビルドと起動を確認し、バージョンタグでリリースします。
 
 ## クレジット
 

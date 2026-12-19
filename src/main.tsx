@@ -45,6 +45,7 @@ import {
   settle,
   visibleGoals,
   here,
+  reconcile,
   type Task,
   type Profile,
   type Mode,
@@ -60,9 +61,12 @@ import {
   fetchCatalog,
   external,
   readBackup,
+  readCatalog,
+  replaceProfiles,
   type Archive,
 } from "./data";
 import { MapView } from "./Map";
+import { saveQueue, trackerProfile, exportFile, preview } from "./backup";
 import "./style.css";
 
 const pages = [
@@ -100,7 +104,7 @@ type Store = {
   openTask: (id: string) => void;
   weapon: string;
   setWeapon: (w: string) => void;
-  restore: (a: Archive) => void;
+  importProgress: (file: File) => Promise<string>;
   backup: () => void;
   refresh: () => void;
   inspect: (id: string) => void;
@@ -115,13 +119,11 @@ const contains = (text: string, q: string) =>
     .split(/\s+/)
     .every((k) => text.toLowerCase().includes(k));
 const statusOptions = Object.keys(labels) as (keyof typeof labels)[];
-const queueSave = (() => {
-  let last = Promise.resolve();
-  return (a: Archive) =>
-    (last = last
-      .catch(() => {})
-      .then(() => put("profiles", JSON.stringify(a))));
-})();
+const queueSave = saveQueue((next, previous) =>
+  previous === undefined
+    ? put("profiles", next)
+    : replaceProfiles(previous, next),
+);
 const resetSelection = { chosen: null, packed: [] };
 function App() {
   const [mode, changeMode] = useState<Mode>("regular"),
@@ -141,6 +143,7 @@ function App() {
     setTaskFilter(filter || "");
     window.scrollTo(0, 0);
   }
+  const [importing, setImporting] = useState(false);
   const previous = useRef(0);
   useEffect(() => {
     (async () => {
@@ -165,12 +168,10 @@ function App() {
     const force = nonce !== previous.current;
     previous.current = nonce;
     (async () => {
+      let old: Catalog | undefined;
       try {
         const key = "catalog-v1:" + mode;
-        const cached = await get(key);
-        const old: Catalog | undefined = cached
-          ? JSON.parse(cached)
-          : undefined;
+        old = readCatalog(await get(key).catch(() => undefined), mode);
         if (!live) return;
         if (old) setCatalog(old);
         if (!old || force || Date.now() - old.updated > 86400000) {
@@ -182,7 +183,9 @@ function App() {
       } catch (e) {
         if (live)
           setError(
-            "データ更新失敗。保存済みデータがあれば使用します。 " +
+            (old
+              ? "データ更新失敗。保存済みのデータを使用します。 "
+              : "カタログの再取得には接続が必要です。接続後に再試行してください。 ") +
               String(e).slice(0, 130),
           );
       } finally {
@@ -244,9 +247,13 @@ function App() {
   const entries = plan.entries.filter(
     (e) => !p.chosen || p.chosen.includes(e.task.id),
   );
-  function restore(a: Archive) {
-    setArchive(a);
-    void queueSave(a)
+  function withProfile(profile: Profile): Archive {
+    return { version: 1, profiles: { ...archive!.profiles, [key]: profile } };
+  }
+  function set(changes: Partial<Profile>) {
+    const next = withProfile(reconcile(c, p, { ...p, ...changes }));
+    setArchive(next);
+    void queueSave(next)
       .then(() => setSaveError(""))
       .catch(() =>
         setSaveError(
@@ -254,37 +261,44 @@ function App() {
         ),
       );
   }
-  function set(changes: Partial<Profile>) {
-    restore({
-      version: 1,
-      profiles: { ...archive!.profiles, [key]: { ...p, ...changes } },
-    });
-  }
   function choose(id: string) {
     const ids = entries.map((e) => e.task.id);
     set({
+      map: plan.map.id,
       chosen: ids.includes(id) ? ids.filter((a) => a !== id) : [...ids, id],
-      packed: [],
     });
   }
   function backup() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob(
-        [
-          JSON.stringify(
-            { ...archive, profiles: { ...archive!.profiles, [key]: p } },
-            null,
-            2,
-          ),
-        ],
-        { type: "application/json" },
-      ),
-    );
-    a.download =
-      "EFT-Raid-Planner-" + new Date().toISOString().slice(0, 10) + ".json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    exportFile(withProfile(p));
+  }
+  async function importProgress(file: File) {
+    setImporting(true);
+    try {
+      if (file.size > 8000000) throw Error("ファイルが大きすぎます");
+      const raw = await file.text();
+      const tracker = trackerProfile(raw, mode, c, p);
+      const before = withProfile(p);
+      const next = tracker
+        ? withProfile(reconcile(c, p, tracker.profile))
+        : readBackup(raw);
+      const question = tracker
+        ? modes[mode] +
+          " に完了・失敗 " +
+          tracker.count +
+          " 件を統合しますか？ 同じタスクの状態を上書きし、変更前の進捗を退避します。"
+        : preview(before, next);
+      if (!confirm(question)) return "取り込みをキャンセルしました";
+      try {
+        await queueSave(next, before);
+      } catch {
+        throw Error("保存できなかったため、進捗は変更していません。");
+      }
+      setArchive(next);
+      setSaveError("");
+      return tracker ? "タスク状態を取り込みました" : "復元しました";
+    } finally {
+      setImporting(false);
+    }
   }
   const value = {
     p,
@@ -299,7 +313,7 @@ function App() {
     openTask,
     weapon,
     setWeapon,
-    restore,
+    importProgress,
     backup,
     refresh,
     inspect,
@@ -307,7 +321,7 @@ function App() {
   const detail = c.tasks.find((t) => t.id === task);
   return (
     <Ctx.Provider value={value}>
-      <aside>
+      <aside inert={importing}>
         <div className="brand">
           <img src="/mark.svg" />
           <div>
@@ -324,6 +338,7 @@ function App() {
                   <small>{i ? "データベース" : "プランニング"}</small>
                 ) : null}
                 <button
+                  aria-current={page === x ? "page" : undefined}
                   className={page === x ? "selected" : ""}
                   onClick={() => {
                     go(x);
@@ -350,7 +365,7 @@ function App() {
           </button>
         </div>
       </aside>
-      <main>
+      <main inert={importing}>
         <header>
           <div className="row">
             <h1>{page}</h1>
@@ -373,8 +388,7 @@ function App() {
                     Math.min(100, Math.floor(+e.target.value)),
                   );
                   e.target.value = String(level);
-                  if (level !== p.level)
-                    set({ level, map: "", ...resetSelection });
+                  if (level !== p.level) set({ level });
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") e.currentTarget.blur();
@@ -438,6 +452,7 @@ function Modal({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = React.useId();
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
@@ -445,6 +460,7 @@ function Modal({
   }, []);
   return (
     <dialog
+      aria-labelledby={heading}
       ref={ref}
       onCancel={close}
       onClick={(e) => {
@@ -453,7 +469,7 @@ function Modal({
     >
       <div className="inside">
         <div className="between">
-          <h2>{title}</h2>
+          <h2 id={heading}>{title}</h2>
           <button aria-label="閉じる" onClick={close}>
             <X size={16} />
           </button>
@@ -493,9 +509,7 @@ function Controls({ home = false }: { home?: boolean }) {
           <select
             aria-label="優先順"
             value={p.rank}
-            onChange={(e) =>
-              set({ rank: e.target.value as Rank, map: "", ...resetSelection })
-            }
+            onChange={(e) => set({ rank: e.target.value as Rank, map: "" })}
           >
             {ranks.map((r) => (
               <option key={r} value={r}>
@@ -507,7 +521,7 @@ function Controls({ home = false }: { home?: boolean }) {
           <select
             aria-label="出撃先"
             value={plan.map.id}
-            onChange={(e) => set({ map: e.target.value, ...resetSelection })}
+            onChange={(e) => set({ map: e.target.value })}
           >
             {ranked.map((r) => (
               <option value={r.map.id} key={r.map.id}>
@@ -521,7 +535,7 @@ function Controls({ home = false }: { home?: boolean }) {
             <input
               type="checkbox"
               checked={p[k]}
-              onChange={() => set({ [k]: !p[k], ...resetSelection })}
+              onChange={() => set({ [k]: !p[k] })}
             />
             {k === "side" ? "サブクエスト" : "ストーリー"}
           </label>
@@ -547,6 +561,17 @@ function Home() {
   ).length;
   const selected = ranked.filter((a) => a.count > 0 || a === plan);
   const area = plan.map;
+  const excludedByKeys =
+    !ranked[0].count &&
+    p.rank === "所持鍵のみ" &&
+    plans(c, { ...p, rank: "同時進行" }).some((r) => r.count);
+  const emptyReason = !active.length
+    ? "進行中のタスクがありません"
+    : !active.some((t) => (t.story ? p.story : p.side))
+      ? "表示対象の種類がオフです"
+      : excludedByKeys
+        ? "所持鍵の条件で全候補が除外されました"
+        : "出撃可能なマップに未達成の目標がありません";
   const reports = active.filter(
     (t) =>
       !t.story &&
@@ -619,10 +644,16 @@ function Home() {
           {!ranked[0].count ? (
             <div className="empty">
               <Target size={30} />
-              <h3>対象の目標がありません</h3>
-              <p>
-                ゲームで受注したタスクを「進行中」にすると出撃先が表示されます。
-              </p>
+              <h3>{emptyReason}</h3>
+              {excludedByKeys ? (
+                <button onClick={() => go("アイテム・鍵")}>所持鍵を登録</button>
+              ) : (
+                <p>
+                  {active.length
+                    ? "表示条件と、会話や納品などの残り目標を確認してください。"
+                    : "ゲームで受注したタスクを「進行中」にすると出撃先が表示されます。"}
+                </p>
+              )}
               <button onClick={() => go("タスク")}>タスクを選ぶ</button>
               {!!available.length && (
                 <button onClick={() => go("タスク", "available")}>
@@ -636,8 +667,9 @@ function Home() {
               {selected.map((r) => (
                 <button
                   key={r.map.id}
+                  aria-pressed={r === plan}
                   className={r === plan ? "current" : ""}
-                  onClick={() => set({ map: r.map.id, ...resetSelection })}
+                  onClick={() => set({ map: r.map.id })}
                 >
                   <span className="index">
                     {String(ranked.indexOf(r) + 1).padStart(2, "0")}
@@ -670,12 +702,21 @@ function Home() {
               <MapIcon size={15} /> 地図を開く
             </button>
           </div>
+          <button
+            className="primary compact-plan"
+            onClick={() => go("出撃プラン")}
+          >
+            出撃プランへ <ArrowRight size={16} />
+          </button>
           <MapView compact area={area} entries={entries} c={c} />
           <div className="between wrap">
             <span>
               候補全体　<b>{num(plan.xp)} XP</b>　後続候補 <b>{plan.unlock}</b>
             </span>
-            <button className="primary" onClick={() => go("出撃プラン")}>
+            <button
+              className="primary normal-plan"
+              onClick={() => go("出撃プラン")}
+            >
               出撃プランへ <ArrowRight size={16} />
             </button>
           </div>
@@ -758,6 +799,7 @@ function EntryList() {
           <label>
             <input
               type="checkbox"
+              aria-label={t.name + " を出撃対象にする"}
               checked={entries.some((e) => e.task === t)}
               onChange={() => choose(t.id)}
             />
@@ -883,6 +925,7 @@ function Tasks({ initial }: { initial: string }) {
       <div className="row wrap tabs">
         {["", ...statusOptions].map((s) => (
           <button
+            aria-pressed={s === filter}
             className={s === filter ? "on" : ""}
             key={s}
             onClick={() => filterBy(s)}
@@ -1071,7 +1114,6 @@ function Detail({ task: t }: { task: Task }) {
                 ...p.progress,
                 [id]: Math.min(o.count, Math.max(0, value)),
               },
-              ...resetSelection,
             });
           }
           return (
@@ -1079,6 +1121,7 @@ function Detail({ task: t }: { task: Task }) {
               <div className="row">
                 <input
                   type="checkbox"
+                  aria-label={o.text + " を達成"}
                   checked={n >= o.count}
                   onChange={() => update(n >= o.count ? 0 : o.count)}
                 />
@@ -1099,6 +1142,7 @@ function Detail({ task: t }: { task: Task }) {
                       type="number"
                       min={0}
                       max={o.count}
+                      aria-label={o.text + " の達成数"}
                       value={n}
                       onChange={(e) => update(+e.target.value)}
                     />{" "}
@@ -1139,7 +1183,7 @@ function Detail({ task: t }: { task: Task }) {
                     const progress = { ...p.progress };
                     if (id in progress) delete progress[id];
                     else progress[id] = 0;
-                    set({ progress, ...resetSelection });
+                    set({ progress });
                   }}
                 >
                   {id in p.progress ? "追加分から外す" : "並行目標に追加"}
@@ -1305,6 +1349,7 @@ function Report({ close }: { close: () => void }) {
       <div className="row">
         {(["生還", "死亡", "ランスルー"] as const).map((x) => (
           <button
+            aria-pressed={outcome === x}
             className={outcome === x ? "on" : ""}
             key={x}
             onClick={() => result(x)}
@@ -1333,6 +1378,7 @@ function Report({ close }: { close: () => void }) {
                 ) : max === 1 ? (
                   <input
                     type="checkbox"
+                    aria-label={t.name + " " + o.text + " を達成"}
                     checked={!!changes[id]}
                     onChange={(e) =>
                       edit({ ...changes, [id]: +e.target.checked })
@@ -1342,6 +1388,7 @@ function Report({ close }: { close: () => void }) {
                   <>
                     <input
                       type="number"
+                      aria-label={t.name + " " + o.text + " の今回の達成数"}
                       value={changes[id] || 0}
                       min={0}
                       max={max}
@@ -1515,6 +1562,7 @@ function Ammo() {
                         disabled={
                           compare.length >= 4 && !compare.includes(i.id)
                         }
+                        aria-label={i.short + " を比較"}
                         checked={compare.includes(i.id)}
                         onChange={() =>
                           select(
@@ -1599,6 +1647,7 @@ function Items() {
         <SearchBox q={q} setQ={setQ} placeholder="アイテム名、鍵の名前…" />
         {["必要品", "鍵", "所持鍵", "すべて"].map((k) => (
           <button
+            aria-pressed={filter === k}
             className={filter === k ? "on" : ""}
             onClick={() => change(k)}
             key={k}
@@ -1625,13 +1674,13 @@ function Items() {
             <label className="check">
               <input
                 type="checkbox"
+                aria-label={i.name + " を所持"}
                 checked={p.keys.includes(i.id)}
                 onChange={() =>
                   set({
                     keys: p.keys.includes(i.id)
                       ? p.keys.filter((id) => id !== i.id)
                       : [...p.keys, i.id],
-                    ...resetSelection,
                   })
                 }
               />
@@ -1730,53 +1779,28 @@ function Faction() {
   );
 }
 function Settings() {
-  const { p, c, mode, set, restore, backup, refresh } = useStore();
+  const { p, c, mode, set, importProgress, backup, refresh } = useStore();
   const [message, notify] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   async function load(file: File) {
+    notify("読み込み中…");
     try {
-      if (file.size > 8000000) throw Error("ファイルが大きすぎます");
-      const raw = await file.text(),
-        data = JSON.parse(raw);
-      const tt =
-        data?.[
-          mode === "regular" ? "pvp" : mode === "pve" ? "pve" : "seasonal"
-        ];
-      if (tt?.taskCompletions) {
-        let next = p,
-          n = 0;
-        for (const t of c.tasks) {
-          const row = tt.taskCompletions[t.id];
-          if (
-            row === true ||
-            row?.complete === true ||
-            row?.completed === true ||
-            row?.failed === true
-          ) {
-            next = mark(next, t.id, row?.failed ? "failed" : "complete", 0);
-            n++;
-          }
-        }
-        if (!n) throw Error("対応する完了記録がありません");
-        if (
-          confirm(
-            modes[mode] +
-              " に完了・失敗 " +
-              n +
-              " 件を統合しますか？ 同じタスクの状態が上書きされます。",
-          )
-        ) {
-          set(next);
-          notify("タスク状態を取り込みました");
-        }
-        return;
-      }
-      const a = readBackup(raw);
-      if (confirm("全モードの保存データをバックアップで置き換えますか？")) {
-        restore(a);
-        notify("復元しました");
-      }
+      notify(await importProgress(file));
     } catch (e) {
       notify("取り込み失敗　" + String(e));
+    }
+  }
+  async function recovery() {
+    try {
+      const raw = await get("profiles:previous");
+      if (!raw) {
+        notify("退避データはありません");
+        return;
+      }
+      exportFile(readBackup(raw), "EFT-before-import");
+      notify("退避データをJSONで書き出しました");
+    } catch {
+      notify("退避データを読み取れませんでした");
     }
   }
   return (
@@ -1837,19 +1861,21 @@ function Settings() {
           <button onClick={backup}>
             <Download size={15} /> JSONで保存
           </button>
-          <label className="upload">
+          <button onClick={() => fileInput.current?.click()}>
             <Upload size={15} /> 読み込む
-            <input
-              hidden
-              type="file"
-              accept=".json"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void load(f);
-                e.target.value = "";
-              }}
-            />
-          </label>
+          </button>
+          <input
+            ref={fileInput}
+            hidden
+            type="file"
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void load(f);
+              e.target.value = "";
+            }}
+          />
+          <button onClick={recovery}>取り込み前のJSONを保存</button>
           <button
             className="danger"
             onClick={() => {
@@ -1862,12 +1888,12 @@ function Settings() {
             このモードを初期化
           </button>
         </div>
-        <p>{message}</p>
+        <p role="status">{message}</p>
       </div>
       <div className="panel">
         <h2>データとクレジット</h2>
         <p>
-          v0.1.0　非公式の無料ファンツールです。Battlestate Games
+          v0.1.1　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
         <p>

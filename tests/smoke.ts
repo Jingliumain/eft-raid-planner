@@ -1,8 +1,8 @@
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { mkdirSync, readFileSync } from "node:fs";
+import { response } from "./fixtures";
 const server = await createServer();
 await server.listen();
 const browser = await chromium.launch({ headless: true });
@@ -14,19 +14,11 @@ page.on("pageerror", (e) => {
   errors.push(e.message);
 });
 page.setDefaultTimeout(20000);
-if (process.env.FIXTURES)
-  await page.route("**/remote/**", async (route) => {
-    const { pathname } = new URL(route.request().url());
-    let name = basename(pathname);
-    if (name === "maps.json")
-      name = pathname.includes("szepiz") ? "story.json" : "geometry.json";
-    if (!name.includes(".")) name += ".json";
-    const path = resolve(".cache", name);
-    if (existsSync(path)) await route.fulfill({ path });
-    else if (name === "season.json")
-      await route.fulfill({ json: { data: { id: "test-season" } } });
-    else await route.abort();
-  });
+const offline = !process.env.LIVE_API;
+if (offline)
+  await page.route("**/remote/**", (route) =>
+    route.fulfill(response(new URL(route.request().url()).pathname)),
+  );
 const nav = (title: string) =>
   page.locator("nav button").filter({ hasText: title }).click();
 const button = (name: string) =>
@@ -58,16 +50,56 @@ try {
   assert.equal(await page.locator(".entry").count(), 3);
   await button("地図を開く").click();
   await page.locator(".pin").first().waitFor();
+  const image = page.locator("img.leaflet-image-layer");
+  const before = await image.boundingBox();
+  await page.locator(".leaflet-control-zoom-in").click();
+  await page.waitForFunction(
+    (width) =>
+      document.querySelector(".leaflet-image-layer")!.getBoundingClientRect()
+        .width > width && !document.querySelector(".leaflet-zoom-anim"),
+    before!.width,
+  );
+  const surface = await page.locator(".mapcanvas").boundingBox();
+  const x = surface!.x + surface!.width / 2,
+    y = surface!.y + surface!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 65, y + 36, { steps: 8 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  const zoomed = await image.boundingBox();
+  assert(zoomed!.width > before!.width);
   await page.getByLabel("階層").selectOption({ index: 1 });
+  for (const label of ["鍵の場所", "巡回順", "脱出候補"])
+    await button(label).click();
+  await image.waitFor();
+  const after = await image.boundingBox();
+  for (const k of ["x", "y", "width", "height"] as const)
+    assert(Math.abs(after![k] - zoomed![k]) <= 1, "Map view changed: " + k);
   await page.locator("img.leaflet-image-layer").waitFor();
   await page.screenshot({ path: ".cache/map.png" });
   await nav("出撃プラン");
+  if (offline) {
+    const task = page.getByRole("checkbox", { name: "Debut を出撃対象にする" });
+    const beacon = page.getByRole("checkbox", { name: /beacon/ }),
+      key = page.getByRole("checkbox", { name: /room/ });
+    await key.check();
+    await beacon.check();
+    await task.uncheck();
+    assert((await key.isChecked()) && (await beacon.isChecked()));
+    await task.check();
+    assert((await key.isChecked()) && !(await beacon.isChecked()));
+  }
   await button("レイド結果を記録").click();
+  await page.getByRole("dialog", { name: /レイド結果/ }).waitFor();
   await button("死亡").click();
   await page.locator("dialog input[type=checkbox]").first().check();
   await button("記録して次の出撃へ").click();
   await nav("弾薬");
-  await page.locator("tbody input").first().check();
+  await page
+    .getByRole("checkbox", { name: /を比較/ })
+    .first()
+    .check();
   await page.getByText("アーマー別の目安").waitFor();
   await nav("アイテム・鍵");
   await button("鍵").click();
@@ -83,10 +115,100 @@ try {
   await page.getByLabel("モード").selectOption("regular");
   await page.getByRole("heading", { name: "Ground Zero" }).waitFor();
   await nav("設定");
-  page.on("dialog", (dialog) => void dialog.accept());
+  const prompts: string[] = [];
+  page.on("dialog", (dialog) => {
+    prompts.push(dialog.message());
+    void dialog.accept();
+  });
+  if (offline) {
+    const input = page.locator("input[type=file]");
+    const chooser = page.waitForEvent("filechooser");
+    await button("読み込む").focus();
+    await page.keyboard.press("Enter");
+    await (
+      await chooser
+    ).setFiles({
+      name: "invalid.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{"version":1,"profiles":{"regular":{}}}'),
+    });
+    await page.getByText(/必須項目/).waitFor();
+    assert.equal(prompts.length, 0);
+    for (const data of [
+      {
+        version: 1,
+        profiles: {
+          regular: {
+            ...JSON.parse(readFileSync(".cache/backup.json", "utf8")).profiles
+              .regular,
+            level: 73,
+          },
+        },
+      },
+      { pvp: { taskCompletions: { sample1: true } } },
+    ]) {
+      await page.evaluate(() => {
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (
+          this: IDBObjectStore,
+          value: unknown,
+          key?: IDBValidKey,
+        ) {
+          const req = put.call(this, value, key);
+          if (key === "profiles") this.transaction.abort();
+          return req;
+        };
+      });
+      await input.setInputFiles({
+        name: "restore.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+      await page.getByText(/保存できなかった/).waitFor();
+      assert.equal(await page.getByLabel("レベル").inputValue(), "1");
+      assert.equal(
+        await page.getByText(/復元しました|タスク状態を取り込みました/).count(),
+        0,
+      );
+      await page.reload();
+      await page.getByRole("heading", { name: "Ground Zero" }).waitFor();
+      assert.equal(await page.locator(".entry").count(), 3);
+      await nav("設定");
+    }
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[0], /進行中.*完了/);
+  }
   await button("このモードを初期化").click();
   await page.locator("input[type=file]").setInputFiles(".cache/backup.json");
   await page.getByText("復元しました").waitFor();
+  if (offline) {
+    const recovery = page.waitForEvent("download");
+    await button("取り込み前のJSONを保存").click();
+    const archived = JSON.parse(
+      readFileSync(await (await recovery).path(), "utf8"),
+    );
+    assert.deepEqual(archived.profiles.regular.status, {});
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((ok) => {
+        const r = indexedDB.open("raid-planner");
+        r.onsuccess = () => ok(r.result);
+      });
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put("{bad json", "catalog-v1:regular");
+      await new Promise((ok) => (tx.oncomplete = ok));
+      db.close();
+    });
+    await page.route("**/remote/**", (route) => route.abort());
+    await page.reload();
+    await page.getByText(/再取得には接続が必要/).waitFor();
+    await page.unroute("**/remote/**");
+    await page.route("**/remote/**", (route) =>
+      route.fulfill(response(new URL(route.request().url()).pathname)),
+    );
+    await button("再試行").click();
+    await page.getByRole("heading", { name: "Ground Zero" }).waitFor();
+    assert.equal(await page.locator(".entry").count(), 3);
+  }
   await page.route("**/remote/**", (route) => route.abort());
   await page.reload();
   await page.getByRole("heading", { name: "Ground Zero" }).waitFor();
@@ -95,6 +217,11 @@ try {
   await page.getByText(/データ更新失敗/).waitFor();
   assert.equal(await page.locator(".entry").count(), 3);
   await page.setViewportSize({ width: 880, height: 660 });
+  const cta = await button("出撃プランへ").boundingBox();
+  assert(
+    cta && cta.y >= 0 && cta.y + cta.height <= 660,
+    "Plan button is outside the small window",
+  );
   await page.screenshot({ path: ".cache/small.png" });
   assert.equal(
     await page.evaluate(() => document.body.scrollWidth <= window.innerWidth),

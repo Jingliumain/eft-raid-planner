@@ -784,3 +784,16 @@ table td:first-child .link {
     flex-wrap: wrap;
   }
 }
+.compact-plan {
+  display: none;
+}
+@media (max-height: 720px) {
+  .compact-plan {
+    display: inline-flex;
+    width: 100%;
+    margin-top: 9px;
+  }
+  .normal-plan {
+    display: none;
+  }
+}

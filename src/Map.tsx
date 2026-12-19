@@ -91,18 +91,8 @@ export function MapView({
   useEffect(() => {
     setFloor("");
   }, [area.id]);
-  useEffect(() => {
-    if (!ref.current) return;
-    const map = L.map(ref.current, {
-      crs: L.CRS.Simple,
-      minZoom: -5,
-      maxZoom: 6,
-      zoomSnap: 0.25,
-      zoomControl: !compact,
-      attributionControl: false,
-      scrollWheelZoom: !compact,
-    });
-
+  const mapRef = useRef<L.Map | null>(null);
+  const { xy, bounds } = useMemo(() => {
     const theta = ((g?.coordinateRotation || 0) * Math.PI) / 180;
     const xy = ({ x, z }: Point): L.LatLngTuple => [
       x * Math.sin(theta) + z * Math.cos(theta),
@@ -116,15 +106,41 @@ export function MapView({
         ]
       ).map(([x, z]) => xy({ x, z })),
     );
+    return { xy, bounds };
+  }, [g]);
+  useEffect(() => {
+    if (!ref.current) return;
+    const map = L.map(ref.current, {
+      crs: L.CRS.Simple,
+      minZoom: -5,
+      maxZoom: 6,
+      zoomSnap: 0.25,
+      zoomControl: !compact,
+      attributionControl: false,
+      scrollWheelZoom: !compact,
+    });
+
+    mapRef.current = map;
     const fit = () =>
       map.fitBounds(bounds, { padding: [12, 12], animate: false });
     reset.current = fit;
     fit();
     const ro = new ResizeObserver(() => {
-      map.invalidateSize();
-      fit();
+      map.invalidateSize({ animate: false });
     });
     ro.observe(ref.current);
+    return () => {
+      ro.disconnect();
+      map.remove();
+      mapRef.current = null;
+    };
+    // Only navigating to another map should reset the viewport.
+  }, [area.id, compact]);
+  useEffect(() => {
+    const map = mapRef.current!;
+    reset.current = () =>
+      map.fitBounds(bounds, { padding: [12, 12], animate: false });
+    const images = L.layerGroup().addTo(map);
     let alive = true,
       blob = "";
     setMsg(g?.svgPath ? "地図を取得中…" : "背景未対応 · 位置の概略のみ");
@@ -157,11 +173,19 @@ export function MapView({
             .on("error", () => {
               if (alive) setMsg("地図の表示に失敗");
             })
-            .addTo(map);
+            .addTo(images);
         } catch {
           if (alive) setMsg("背景を取得できません · 地点のみ表示");
         }
       })();
+    return () => {
+      alive = false;
+      images.remove();
+      if (blob) URL.revokeObjectURL(blob);
+    };
+  }, [area.id, compact, g, bounds, floor]);
+  useEffect(() => {
+    const pins = L.layerGroup().addTo(mapRef.current!);
     const tip = (s: string) => {
       const el = document.createElement("span");
       el.textContent = s;
@@ -202,7 +226,7 @@ export function MapView({
       })
         .bindTooltip(tip(label))
         .bindPopup(tip(label))
-        .addTo(map);
+        .addTo(pins);
     }
     if (exits)
       area.exits
@@ -220,7 +244,7 @@ export function MapView({
         weight: 2,
         dashArray: "5 6",
         interactive: false,
-      }).addTo(map);
+      }).addTo(pins);
     data.forEach((p, i) =>
       dot(
         p,
@@ -231,18 +255,16 @@ export function MapView({
       ),
     );
     return () => {
-      alive = false;
-      ro.disconnect();
-      map.remove();
-      if (blob) URL.revokeObjectURL(blob);
+      pins.remove();
     };
-  }, [area, pointsKey, doors, exits, floor, route, compact, c]);
+  }, [area, pointsKey, doors, exits, route, compact, c, bounds, xy]);
   return (
     <div className={"mapwrap " + (compact ? "small" : "")}>
       {!compact && (
         <div className="row wrap">
           <select
             aria-label="階層"
+            aria-describedby="floor-help"
             value={floor}
             onChange={(e) => setFloor(e.target.value)}
           >
@@ -253,6 +275,7 @@ export function MapView({
               </option>
             ))}
           </select>
+          <small id="floor-help">背景は選択階・目標ピンは全階</small>
           {[
             [exits, setExits, "脱出候補"],
             [doors, setDoors, "鍵の場所"],
@@ -260,6 +283,7 @@ export function MapView({
           ].map(([on, set, title]) => (
             <button
               key={String(title)}
+              aria-pressed={!!on}
               className={on ? "on" : ""}
               onClick={() => typeof set === "function" && set(!on)}
             >

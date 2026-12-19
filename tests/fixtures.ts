@@ -1,0 +1,122 @@
+// Small synthetic records matching the wire format; no downloaded game files.
+const area = "sandbox";
+const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
+  id: "sample" + i,
+  normalizedName: name,
+  name,
+  trader: "vendor",
+  minPlayerLevel: 1,
+  objectives: [
+    ...(i === 0 ? [{ id: "second", type: "visit", maps: [area] }] : []),
+    {
+      id: "obj" + i,
+      description: "goal" + i,
+      type: i === 0 ? "visit" : "mark",
+      markerItem: i ? "beacon" : undefined,
+      requiredKeys: i ? [["room"]] : [],
+      maps: [area],
+      zones: [{ map: area, position: { x: 20 + i * 24, z: 25 + i * 18 } }],
+    },
+  ],
+}));
+const item = (id: string, types: string[] = []) => ({
+  id,
+  name: id,
+  shortName: id,
+  normalizedName: id,
+  types,
+});
+const records: Record<string, unknown> = {
+  tasks: { tasks, questItems: {} },
+  traders: {
+    vendor: { id: "vendor", name: "vendor", normalizedName: "Vendor" },
+  },
+  items: {
+    items: {
+      room: item("room", ["keys"]),
+      beacon: item("beacon"),
+      ammo: {
+        ...item("test-ammo"),
+        properties: {
+          propertiesType: "ItemPropertiesAmmo",
+          penetrationPower: 33,
+          caliber: "CaliberTest",
+          damage: 45,
+        },
+      },
+    },
+  },
+  maps: {
+    maps: [
+      {
+        id: area,
+        name: "name",
+        normalizedName: "ground-zero",
+        extracts: [
+          { name: "Exit", faction: "pmc", position: { x: 20, z: 10 } },
+        ],
+        locks: [{ key: "room", position: { x: 50, z: 30 } }],
+      },
+    ],
+  },
+  season: { id: "example" },
+};
+const translations: Record<string, unknown> = {
+  maps: { name: "Ground Zero" },
+  tasks: {
+    goal0: "試験地点に到達",
+    goal1: "第一地点に設置",
+    goal2: "第二地点に設置",
+  },
+};
+export const geometry = [
+  {
+    normalizedName: "ground-zero",
+    maps: [
+      {
+        bounds: [
+          [0, 0],
+          [100, 100],
+        ],
+        coordinateRotation: 0,
+        svgPath: "https://assets.tarkov.dev/maps/svg/Test.svg",
+        layers: [{ name: "2F", svgLayer: "Upper" }],
+      },
+    ],
+  },
+];
+export const story = {
+  story: {
+    chapters: [
+      {
+        id: "test",
+        name: "Test chapter",
+        autoStart: true,
+        objectives: [
+          {
+            id: "step",
+            description: "Visit Ground Zero",
+            maps: ["Ground Zero"],
+          },
+        ],
+      },
+    ],
+  },
+};
+export const files: Record<string, unknown> = { ...records };
+for (const k of Object.keys(records))
+  for (const lang of ["en", "ja"])
+    files[k + "_" + lang] = translations[k] || {};
+export function response(path: string) {
+  if (path.endsWith("Test.svg"))
+    return {
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#334455"/><circle id="Upper" cx="20" cy="20" r="8" fill="#fff"/></svg>',
+    };
+  if (path.endsWith("maps.json"))
+    return { json: path.includes("szepiz") ? story : geometry };
+  const key = path.split("/").at(-1)!;
+  if (!Object.hasOwn(files, key))
+    throw Error("Unexpected test request " + path);
+  return { json: { data: files[key] } };
+}

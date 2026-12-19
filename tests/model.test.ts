@@ -15,7 +15,10 @@ import {
   type Catalog,
   type Area,
 } from "../src/model";
-import { readBackup } from "../src/data";
+import { readBackup, readCatalog, normalize } from "../src/data";
+import { reconcile } from "../src/model";
+import { preview, saveQueue } from "../src/backup";
+import { files, geometry, story } from "./fixtures";
 const goal = (id: string, props: Partial<Objective> = {}): Objective => ({
   id,
   type: "visit",
@@ -200,4 +203,101 @@ test("unreported level and requirements must not create a confident unlock", () 
     gate(t, mark(fresh(), t.id, "available"), catalog(t)).state,
     "available",
   );
+});
+
+test("v1 requires each field before replacement, including across modes", () => {
+  const current = mark(fresh(), "a", "complete");
+  const a = {
+    version: 1,
+    profiles: {
+      regular: current,
+      pve: fresh(),
+      "pvp-season:s1": mark(fresh(), "b", "active"),
+    },
+  };
+  assert.deepEqual(readBackup(JSON.stringify(a)), a);
+  for (const k of Object.keys(fresh())) {
+    const bad = { ...a.profiles, pve: { ...fresh(), [k]: undefined } };
+    assert.throws(
+      () => readBackup(JSON.stringify({ version: 1, profiles: bad })),
+      /必須/,
+    );
+  }
+  for (const x of [null, [], {}, 12, "x", { ...fresh(), packed: [1] }])
+    assert.throws(() =>
+      readBackup(JSON.stringify({ version: 1, profiles: { regular: x } })),
+    );
+  const msg = preview(
+    { ...a, version: 1 },
+    { version: 1, profiles: { regular: fresh() } },
+  );
+  assert.match(msg, /PvE.*削除/);
+  assert.match(msg, /完了 1 件/);
+  assert.match(msg, /進行中 1 件/);
+});
+test("writer serializes replacements, reports failures and can retry", async () => {
+  const a = { version: 1 as const, profiles: { regular: fresh() } };
+  const b = {
+    version: 1 as const,
+    profiles: { regular: mark(fresh(), "x", "active") },
+  };
+  const calls: string[] = [];
+  const save = saveQueue(async (next, prior) => {
+    if (prior) assert.deepEqual(JSON.parse(prior), a);
+    await Promise.resolve();
+    calls.push(next);
+    if (calls.length === 2) throw Error("disk");
+  });
+  const first = save(a),
+    fail = save(b, a),
+    retry = save(b, a);
+  await first;
+  await assert.rejects(fail, /disk/);
+  await retry;
+  assert.deepEqual(
+    calls.map((s) => JSON.parse(s)),
+    [a, b, b],
+  );
+});
+test("preserve selected goals and only recheck increased or removed supplies", () => {
+  const make = (id: string) =>
+    task(id, {
+      objectives: [
+        goal(id, { type: "mark", items: ["marker"], keys: [["key"]] }),
+      ],
+    });
+  const c = catalog(make("one"), make("two"), task("other"));
+  let p = mark(mark(fresh(), "one", "active"), "two", "active");
+  p.map = "a";
+  p.chosen = ["one"];
+  p.packed = ["a鍵|key|", "a持込|marker|"];
+  const updated = mark(p, "other", "complete");
+  assert.deepEqual(updated.packed, p.packed);
+  assert.deepEqual(reconcile(c, p, updated).chosen, ["one"]);
+  assert.deepEqual(reconcile(c, p, updated).packed, p.packed);
+  const extra = reconcile(c, p, { ...p, chosen: ["one", "two"] });
+  assert.deepEqual(extra.packed, ["a鍵|key|"]);
+  const less = reconcile(
+    c,
+    { ...extra, packed: p.packed },
+    mark({ ...extra, packed: p.packed }, "one", "complete"),
+  );
+  assert.deepEqual(less.chosen, ["two"]);
+  assert.deepEqual(less.packed, p.packed);
+  const none = reconcile(c, less, { ...less, chosen: [] });
+  assert.deepEqual(none.packed, []);
+  assert.deepEqual(none.chosen, []);
+});
+test("corrupt cached catalogs are discarded without accepting empty season IDs", () => {
+  const c = normalize(files, "regular", geometry, story);
+  assert(readCatalog(JSON.stringify(c), "regular"));
+  for (const s of [
+    "{",
+    "null",
+    "{}",
+    JSON.stringify({ ...c, maps: [{}] }),
+    JSON.stringify({ ...c, tasks: [] }),
+  ])
+    assert.equal(readCatalog(s, "regular"), undefined);
+  assert.equal(readCatalog(JSON.stringify(c), "pvp-season"), undefined);
 });
