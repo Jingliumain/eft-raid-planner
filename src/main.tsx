@@ -67,6 +67,7 @@ import {
 } from "./data";
 import { MapView } from "./Map";
 import { saveQueue, trackerProfile, exportFile, preview } from "./backup";
+import { web, useWebApp, WebSettings, WebStatus } from "./web";
 import "./style.css";
 
 const pages = [
@@ -142,7 +143,7 @@ function HelpButton() {
           <iframe
             title="EFT Raid Planner 操作ガイド"
             className="guide"
-            src="/guide.html"
+            src={import.meta.env.BASE_URL + "guide.html"}
           />
         </Modal>
       )}
@@ -150,6 +151,7 @@ function HelpButton() {
   );
 }
 function App() {
+  const app = useWebApp();
   const [mode, changeMode] = useState<Mode>("regular"),
     [catalog, setCatalog] = useState<Catalog>(),
     [archive, setArchive] = useState<Archive>(),
@@ -253,7 +255,7 @@ function App() {
   if (!catalog || !archive || !ranked.length)
     return (
       <div className="loading">
-        <img src="/mark.svg" />
+        <img src={import.meta.env.BASE_URL + "mark.svg"} />
         <h1>EFT Raid Planner</h1>
         {selector}
         <HelpButton />
@@ -348,7 +350,7 @@ function App() {
     <Ctx.Provider value={value}>
       <aside inert={importing}>
         <div className="brand">
-          <img src="/mark.svg" />
+          <img src={import.meta.env.BASE_URL + "mark.svg"} />
           <div>
             RAID <em>PLANNER</em>
             <small>ESCAPE FROM TARKOV</small>
@@ -379,6 +381,12 @@ function App() {
           })}
         </nav>
         <div className="sync">
+          {web && app.canInstall && (
+            <button onClick={app.install}>
+              <Download size={14} />
+              アプリをインストール
+            </button>
+          )}
           <small>
             {busy
               ? "更新中…"
@@ -427,6 +435,7 @@ function App() {
           </div>
         </header>
         <section className="content" key={page + key}>
+          {web && <WebStatus app={app} />}
           {(saveError || error || c.warnings.length > 0) && (
             <div className="warn">
               {[saveError, error, ...c.warnings].filter(Boolean).join(" / ")}
@@ -450,7 +459,11 @@ function App() {
           ) : page === "アイテム・鍵" ? (
             <Items />
           ) : (
-            <Settings />
+            <>
+              {" "}
+              {web && <WebSettings app={app} />}
+              <Settings />
+            </>
           )}
         </section>
       </main>
@@ -610,12 +623,22 @@ function Home() {
           <div>
             <small>初回セットアップ</small>
             <h2>今の進捗から始めよう</h2>
-            <p>
-              右上でモードとレベルを設定し、陣営とタスクを登録してください。
-            </p>
+            <p>モードとレベルを設定し、陣営とタスクを登録してください。</p>
           </div>
           <div className="row wrap">
             <Faction />
+            {web && (
+              <button
+                onClick={() => {
+                  go("設定");
+                  requestAnimationFrame(() =>
+                    document.getElementById("backup-panel")?.scrollIntoView(),
+                  );
+                }}
+              >
+                進捗を引き継ぐ
+              </button>
+            )}
             <button
               className="primary"
               onClick={() => {
@@ -1878,10 +1901,13 @@ function Settings() {
           ))}
         </div>
       </div>
-      <div className="panel">
+      <div className="panel" id="backup-panel">
         <h2>バックアップと復元</h2>
         <p>
-          進捗は端末内で保存します。全モードのJSON復元、またはTarkovTrackerの対応形式から現在のモードの完了・失敗のみ取り込みできます。
+          {web
+            ? "Windows版から移すには、Windows版の設定で「JSONで保存」を押し、ここで「読み込む」を選びます。自動同期はありません。"
+            : "進捗は端末内で保存します。"}
+          復元は全モードを置き換えます。TarkovTrackerの対応形式からは現在のモードの完了・失敗のみ取り込めます。
         </p>
         <div className="row wrap">
           <button onClick={backup}>
@@ -1919,7 +1945,8 @@ function Settings() {
       <div className="panel">
         <h2>データとクレジット</h2>
         <p>
-          v0.1.2　非公式の無料ファンツールです。Battlestate Games
+          {web ? "Web 版 v0.2.0" : "Windows 版 v0.1.2"}
+          　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
         <p>

@@ -9,3 +9,4 @@ playwright-report/
 .env*
 *.sqlite*
 HANDOFF.md
+dist-pages/

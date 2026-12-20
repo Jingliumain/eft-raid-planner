@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "EFT Raid Planner",
+  "short_name": "Raid Planner",
+  "lang": "ja",
+  "description": "Escape from Tarkov の進行中タスクをまとめて、出撃先・必要な鍵・持ち物を確認。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1319",
+  "theme_color": "#10181f",
+  "icons": [
+    { "src": "192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "512x512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

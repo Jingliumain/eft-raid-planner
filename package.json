@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --mode pages && node scripts/build-pwa.mjs",
+    "preview:pages": "vite preview --mode pages",
+    "test:pages": "tsx tests/pages.ts",
     "tauri": "tauri",
     "test": "node --import tsx --test tests/*.test.ts",
     "guide": "node scripts/guide.mjs",

@@ -868,3 +868,137 @@ dialog:has(.guide) .between {
   height: min(72vh, 900px);
   border: 0;
 }
+.web-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #192831;
+  border: 1px solid #344550;
+  color: #bdd1df;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.web-ready {
+  color: var(--mint);
+}
+@media (max-width: 800px) {
+  .traders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .welcome > .row {
+    flex-wrap: wrap;
+  }
+  .search {
+    flex-basis: 100%;
+  }
+  .row > select,
+  .row > .search {
+    max-width: 100%;
+    min-width: 0;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px;
+    gap: 3px;
+  }
+  nav button {
+    position: relative;
+    justify-content: center;
+    font-size: clamp(11px, 3vw, 13px);
+    gap: 4px;
+    padding: 9px 2px;
+  }
+  nav button b {
+    display: none;
+  }
+  #backup-panel {
+    scroll-margin-top: 130px;
+  }
+  .bulk {
+    top: 98px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats button {
+    padding: 10px;
+  }
+  .stats strong {
+    font-size: 24px;
+  }
+  .dashboard,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .content {
+    gap: 12px;
+  }
+  .inside {
+    padding: 16px;
+  }
+  .taskname {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 550px) {
+  nav button {
+    flex-direction: column;
+    padding: 6px 2px;
+    gap: 3px;
+  }
+  .welcome > .row {
+    width: 100%;
+  }
+  .welcome > .row :is(button, select) {
+    flex: auto;
+    padding: 10px 6px;
+  }
+  .welcome h2 {
+    font-size: 18px;
+  }
+  .level {
+    font-size: 13px;
+  }
+  header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  header h1 {
+    font-size: 18px;
+  }
+  header .row:last-child {
+    width: 100%;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  header .row select {
+    max-width: 34%;
+    padding: 8px 4px;
+  }
+  header button {
+    padding: 8px;
+  }
+  header .level input[type="number"] {
+    width: 47px;
+    padding: 7px 3px;
+  }
+  header .level {
+    white-space: nowrap;
+  }
+  .help-button svg {
+    display: none;
+  }
+  .panel {
+    padding: 13px;
+  }
+  .taskname {
+    min-width: 115px;
+  }
+}
+
+@media (min-width: 801px) {
+  #backup-panel {
+    scroll-margin-top: 90px;
+  }
+}

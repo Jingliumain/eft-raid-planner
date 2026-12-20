@@ -1,20 +1,36 @@
 # EFT Raid Planner
 
-Escape from Tarkov で次のレイドを決めるための日本語 Windows アプリです。進行中のタスクをマップ別にまとめ、持ち込む物と現地の目標を表示します。個人制作の非公式ツールです。
+**[Web版を開く](https://jingliumain.github.io/eft-raid-planner/)**　｜　[使い方](https://jingliumain.github.io/eft-raid-planner/guide.html)　｜　[Windows 版](https://github.com/Jingliumain/eft-raid-planner/releases/latest)
+
+Escape from Tarkov で次のレイドを決めるための日本語 Web アプリです。進行中のタスクをマップ別にまとめ、持ち込む物と現地の目標を表示します。個人制作の非公式ツールです。
 
 たとえば「タスク」で Shooting Cans を「進行中」にすると、「次の出撃」に Ground Zero が現れます。「出撃プランへ」を開くと、今回の目標と持ち物を確認できます。
 
+## Web版を使う
+
+リンクを開くだけで、登録やインストールなしで利用できます。初回のデータ取得にはインターネット接続が必要です。
+
+- **アプリとして使う**　Chrome・Edge のメニューや、対応時に表示される「アプリをインストール」から追加できます。iPhone・iPad では Safari の共有メニューから「ホーム画面に追加」を選びます。
+- **オフラインで使う**　「設定」に「オフライン起動の準備完了」と表示されたことを確認し、使用するモードと地図を接続中に一度開きます。アプリの新版を取得したときは、すべてのタブとアプリを閉じてから開き直します。
+- **進捗を守る**　Web版はブラウザ内の IndexedDB に保存します。サイトデータの削除やプライベートブラウズの終了で消えることがあるため、定期的に「設定」→「JSONで保存」を使ってください。端末やブラウザ、Windows版との自動同期はありません。
+
+### Windows版から移す
+
+1. Windows版の「設定」→「JSONで保存」でバックアップを取ります。
+2. Web版の初回画面で「進捗を引き継ぐ」、または「設定」→「バックアップと復元」を開きます。
+3. 「読み込む」で JSON を選びます。**Web版の全モードを置き換える**ので、確認画面で件数と削除対象を確認します。Windows版の保存データはそのまま残ります。
+
 ## 詳しい使い方
 
-**[日本語の操作ガイドを開く（PDF・全8ページ）](https://github.com/Jingliumain/eft-raid-planner/releases/latest/download/EFT-Raid-Planner-Guide-ja.pdf)**
+**[Windows版の操作ガイド（PDF・全8ページ）](https://github.com/Jingliumain/eft-raid-planner/releases/latest/download/EFT-Raid-Planner-Guide-ja.pdf)**
 
-アプリの右上の「使い方」から同じ内容をオフラインで読めます。目次から目的の章へ移動できます。
+アプリ上部の「使い方」からガイドをオフラインで読めます。目次から目的の章へ移動できます。
 
 - **01〜03** 初回登録、受注条件の確認、複数タスクの組み合わせ、必須品チェック
 - **04〜05** 地図のピンと階層、所持鍵の登録、指定武器の弾薬比較
 - **06〜08** レイド結果の入力例、進捗の引っ越し・復元、Windows 警告やデータ更新のトラブル対応
 
-## インストール
+## Windows版のインストール（任意）
 
 [GitHub Releases](https://github.com/Jingliumain/eft-raid-planner/releases) から Windows x64 用の `EFT-Raid-Planner-x64-setup.exe` と `SHA256SUMS.txt` を同じフォルダに保存します。そのフォルダで PowerShell を開き、次のコマンドを実行してください。
 
@@ -35,23 +51,26 @@ Get-FileHash .\EFT-Raid-Planner-x64-setup.exe -Algorithm SHA256
 
 ## データと制約
 
-- 進捗は通常PvP、PvE、シーズンID別で、Windowsのアプリ設定ディレクトリ内の SQLite に保存します。ゲームへのログインやログの監視はありません。モードごとに初回と24時間経過後の起動・切り替え時にデータを取得します。キャッシュ済みの内容はオフラインでも参照できます。地図は初回表示時に取得します。
+- 進捗は通常PvP、PvE、シーズンID別に管理します。Windows版の保存先はアプリ設定ディレクトリ内の SQLite です。ゲームへのログインやログの監視はありません。モードごとに初回と24時間経過後の起動・切り替え時にデータを取得します。キャッシュ済みの内容はオフラインでも参照できます。地図は初回表示時に取得します。
 - 「設定」で全モードのJSONを書き出せます。復元は全モードを置き換えます。確認画面で件数と削除対象を確認してください。復元や取り込みに成功すると、それまでの進捗を1回分だけ端末に退避します。「取り込み前のJSONを保存」で書き出し、「読み込む」で戻せます。TarkovTrackerの一部のバックアップ形式からは、選択モードの認識できた完了・失敗のみ統合できます。
 - タスク報酬、受注条件、必要品、価格、座標はコミュニティデータに依存します。翻訳のない目標やストーリーは英語を含みます。経験値・後続解放・弾薬の対アーマー表示は比較用の推定です。地図に背景データがない場所では概略表示になります。
 - ゲーム内の情報を優先してください。Battlestate Games との提携はありません。
 
 ## 開発
 
-Node.js 24、Rust stable、[Tauri 2 の前提環境](https://v2.tauri.app/start/prerequisites/) を用意します。
+Web版の開発は Node.js 24 を使います。Windows版のビルドには Rust stable と [Tauri 2 の前提環境](https://v2.tauri.app/start/prerequisites/) も必要です。
 
 ```sh
 npm ci
 npm test
 npx playwright install chromium
 npm run smoke
-npm run tauri dev
-npm run tauri build -- --bundles nsis
+npm run build:pages
+npm run test:pages
+npm run preview:pages
 ```
+
+PWA のプレビューは表示された URL の `/eft-raid-planner/` を開きます。GitHub Actions は main の更新時にテストを実行し、`dist-pages/` のみ GitHub Pages にデプロイします。Windows版では `npm run tauri dev` と `npm run tauri build -- --bundles nsis` を使用します。
 
 ブラウザでの開発は `npm run dev` を使います。開発用データは IndexedDB に別保存されます。`npm run smoke` は同梱の合成データを使います。実APIで確認する場合は環境変数 `LIVE_API=1` を設定してください。GitHub Actions では手動実行時にのみ実APIを使う別ジョブを起動します。GitHub Actions で Windows ビルドと起動を確認し、バージョンタグでリリースします。
 
