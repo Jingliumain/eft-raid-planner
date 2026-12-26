@@ -64,9 +64,10 @@ const records: Record<string, unknown> = {
       },
     ],
   },
-  season: { id: "example" },
+  season: { id: "example", name: "example name" },
 };
 const translations: Record<string, unknown> = {
+  season: { "example name": "Example Season" },
   maps: { name: "Ground Zero" },
   tasks: {
     goal0:

@@ -197,6 +197,28 @@ try {
   await page.locator(".welcome").waitFor({ timeout: 120000 });
   await page.getByLabel("モード").selectOption("pvp-season");
   await page.locator(".welcome").waitFor({ timeout: 120000 });
+  if (offline) {
+    await nav("設定");
+    await page.getByText("シーズン PvP　Example Season").waitFor();
+    // The next season must start separately, without overwriting the first.
+    const level = page.getByLabel("レベル", { exact: true });
+    await level.fill("23");
+    await level.blur();
+    await page.route("**/pvp-season/season", (route) =>
+      route.fulfill({ json: { data: { id: "next", name: "next name" } } }),
+    );
+    await page.route("**/pvp-season/season_en", (route) =>
+      route.fulfill({ json: { data: { "next name": "Next Season" } } }),
+    );
+    await page.locator(".sync button").last().click();
+    await page.getByText("シーズン PvP　Next Season").waitFor();
+    assert.equal(await level.inputValue(), "1");
+    await page.unroute("**/pvp-season/season");
+    await page.unroute("**/pvp-season/season_en");
+    await page.locator(".sync button").last().click();
+    await page.getByText("シーズン PvP　Example Season").waitFor();
+    assert.equal(await level.inputValue(), "23");
+  }
   await page.getByLabel("モード").selectOption("regular");
   await page.getByRole("heading", { name: "Ground Zero" }).waitFor();
   await nav("設定");

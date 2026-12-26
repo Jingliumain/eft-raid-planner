@@ -90,7 +90,14 @@ export async function download(url: string) {
   if (native) return invoke<string>("download", { source: url });
   const r = await fetch(
     import.meta.env.DEV ? url.replace("https://", "/remote/") : url,
-    { signal: AbortSignal.timeout(50000) },
+    {
+      signal: AbortSignal.timeout(50000),
+      // The API allows eight days of browser caching. Revalidate when the
+      // app refreshes its own catalog, including on manual refresh.
+      cache: url.startsWith("https://json.tarkov.dev/")
+        ? "no-cache"
+        : "default",
+    },
   );
   if (!r.ok) throw Error("HTTP " + r.status);
   return r.text();
@@ -113,10 +120,13 @@ export async function fetchCatalog(mode: Mode, old?: Catalog) {
   const base = "https://json.tarkov.dev/" + mode + "/";
   const json = async (url: string) => JSON.parse(await download(url));
   const warnings: string[] = [];
-  const [geometry, story, season] = await Promise.all([
+  const [geometry, story, season, seasonText] = await Promise.all([
     json(geometryUrl).catch(() => null),
     json(storyUrl).catch(() => null),
     mode === "pvp-season" ? json(base + "season") : undefined,
+    mode === "pvp-season"
+      ? json(base + "season_en").catch(() => null)
+      : undefined,
   ]);
   const files: Record<string, any> = {};
   for (const ep of ["tasks", "traders", "items", "maps"]) {
@@ -134,6 +144,11 @@ export async function fetchCatalog(mode: Mode, old?: Catalog) {
     throw Error("シーズン情報が取得できません");
   const c = normalize(files, mode, geometry, story);
   c.season = season?.data.id;
+  if (c.season) {
+    const name = seasonText?.data?.[season.data.name];
+    if (typeof name === "string" && name.trim()) c.seasonName = name.trim();
+    else if (old?.season === c.season) c.seasonName = old.seasonName;
+  }
   if (season?.data.end && season.data.end < Date.now())
     warnings.push("配信中のシーズン情報は終了日を過ぎています");
   if (!c.tasks.some((t) => t.story)) {
@@ -469,6 +484,7 @@ function validCatalog(c: Catalog, mode: Mode): boolean {
   if (
     !c ||
     !Number.isFinite(c.updated) ||
+    (c.seasonName !== undefined && typeof c.seasonName !== "string") ||
     !strings(c.warnings) ||
     !dict(c.traders) ||
     !dict(c.items)

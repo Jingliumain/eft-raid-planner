@@ -108,6 +108,7 @@ type Store = {
   importProgress: (file: File) => Promise<string>;
   backup: () => void;
   refresh: () => void;
+  busy: boolean;
   inspect: (id: string) => void;
 };
 const Ctx = createContext<Store>(null!);
@@ -200,7 +201,12 @@ function App() {
         old = readCatalog(await get(key).catch(() => undefined), mode);
         if (!live) return;
         if (old) setCatalog(old);
-        if (!old || force || Date.now() - old.updated > 86400000) {
+        if (
+          !old ||
+          force ||
+          Date.now() - old.updated > 86400000 ||
+          (mode === "pvp-season" && !old.seasonName && navigator.onLine)
+        ) {
           const next = await fetchCatalog(mode, old);
           if (!live) return;
           await put(key, JSON.stringify(next));
@@ -343,6 +349,7 @@ function App() {
     importProgress,
     backup,
     refresh,
+    busy,
     inspect,
   };
   const detail = c.tasks.find((t) => t.id === task);
@@ -1828,7 +1835,7 @@ function Faction() {
   );
 }
 function Settings() {
-  const { p, c, mode, set, importProgress, backup, refresh } = useStore();
+  const { p, c, mode, set, importProgress, backup, refresh, busy } = useStore();
   const [message, notify] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   async function load(file: File) {
@@ -1870,7 +1877,7 @@ function Settings() {
             />
           </label>
           <span>
-            {modes[mode]}　{c.season || ""}
+            {modes[mode]}　{c.seasonName || c.season || ""}
           </span>
         </div>
         <h3>トレーダー</h3>
@@ -1944,8 +1951,14 @@ function Settings() {
       </div>
       <div className="panel">
         <h2>データとクレジット</h2>
+        <p role="status">
+          {c.seasonName || modes[mode]} · サブクエスト{" "}
+          {c.tasks.filter((t) => !t.story).length}件
+          <br />
+          最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
+        </p>
         <p>
-          {web ? "Web 版 v0.2.2" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.3" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
@@ -1974,7 +1987,9 @@ function Settings() {
               {title}
             </button>
           ))}
-          <button onClick={refresh}>データ更新</button>
+          <button disabled={busy} onClick={refresh}>
+            {busy ? "更新中…" : "データ更新"}
+          </button>
         </div>
       </div>
     </>

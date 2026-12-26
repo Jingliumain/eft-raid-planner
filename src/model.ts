@@ -160,6 +160,7 @@ export type Catalog = {
   updated: number;
   warnings: string[];
   season?: string;
+  seasonName?: string;
   storyDate?: string;
 };
 export const uid = (t: Task, o: Objective) => t.id + "/" + o.id;
