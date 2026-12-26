@@ -206,7 +206,25 @@ export function ancestors(tasks: Task[], p: Profile, ids: string[]) {
   }
   return result;
 }
-export function gate(t: Task, p: Profile, c: Catalog, time = Date.now()) {
+// Shared with the existing cached catalog format.
+export const dialogueReason = "トレーダーと会話";
+export function needsDialogue(t: Task, p: Profile, c: Catalog) {
+  return (
+    !t.story &&
+    t.unknown.includes(dialogueReason) &&
+    gate(t, p, c).state === "check"
+  );
+}
+export function gate(
+  t: Task,
+  p: Profile,
+  c: Catalog,
+  time = Date.now(),
+): {
+  state: State | "check";
+  reasons: string[];
+  computed: "locked" | "available" | "check";
+} {
   const missing: string[] = [],
     unknown = [...t.unknown];
   if (
@@ -275,7 +293,7 @@ export function gate(t: Task, p: Profile, c: Catalog, time = Date.now()) {
       ? "check"
       : "available";
   return {
-    state: p.status[t.id] || (computed as State | "check"),
+    state: p.status[t.id] || computed,
     reasons: [...new Set([...missing, ...unknown])],
     computed,
   };

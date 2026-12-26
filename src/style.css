@@ -587,6 +587,7 @@ header input[type="number"] {
 .taskname .gold {
   display: inline;
   margin-left: 8px;
+  white-space: nowrap;
 }
 .pill {
   white-space: nowrap;
@@ -643,6 +644,20 @@ header input[type="number"] {
   background: none;
   color: var(--text);
   width: 100px;
+}
+.hidden-matches {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--gold);
+  padding: 8px 12px;
+  background: #30291f;
+  font-size: 13px;
+  justify-content: space-between;
+}
+.hidden-matches button {
+  color: var(--gold);
+  border-color: #80663d;
+  background: transparent;
 }
 .tabs {
   gap: 7px;
@@ -994,6 +1009,10 @@ dialog:has(.guide) .between {
   }
   .taskname {
     min-width: 115px;
+    flex-basis: calc(100% - 36px);
+  }
+  .taskrow .pill {
+    margin-right: auto;
   }
 }
 

@@ -35,6 +35,8 @@ import {
   ranks,
   labels,
   gate,
+  needsDialogue,
+  dialogueReason,
   plans,
   pack,
   mark,
@@ -97,7 +99,7 @@ type Store = {
   c: Catalog;
   mode: Mode;
   set: (changes: Partial<Profile>) => void;
-  go: (page: Page, status?: State) => void;
+  go: (page: Page, status?: State | "dialogue") => void;
   ranked: Plan[];
   plan: Plan;
   entries: Entry[];
@@ -165,7 +167,7 @@ function App() {
     [task, openTask] = useState(""),
     [weapon, setWeapon] = useState(""),
     [item, inspect] = useState("");
-  function go(page: Page, filter?: State) {
+  function go(page: Page, filter?: State | "dialogue") {
     setPage(page);
     setTaskFilter(filter || "");
     window.scrollTo(0, 0);
@@ -601,6 +603,7 @@ function Home() {
   const available = c.tasks.filter(
     (t) => !t.story && gate(t, p, c).state === "available",
   );
+  const conversations = c.tasks.filter((t) => needsDialogue(t, p, c));
   const canTake = available.filter((t) => here(t, p, plan.map.id).length);
   const done = c.tasks.filter(
     (t) => p.status[t.id] === "complete" && !t.story,
@@ -800,7 +803,25 @@ function Home() {
             <TaskRow key={t.id} t={t} />
           ))}
           {active.length > 0 && !canTake.length && (
-            <p>このマップの候補はありません。</p>
+            <p>このマップに「受注可能」の候補はありません。</p>
+          )}
+          {!!conversations.length && (
+            <>
+              <div className="between wrap">
+                <h3>トレーダーとの会話を確認</h3>
+                <button
+                  className="link"
+                  onClick={() => go("タスク", "dialogue")}
+                >
+                  全マップで見る · {conversations.length}件
+                </button>
+              </div>
+              {conversations
+                .filter((t) => here(t, p, plan.map.id).length)
+                .map((t) => (
+                  <TaskRow key={t.id} t={t} />
+                ))}
+            </>
           )}
         </div>
       )}
@@ -895,6 +916,9 @@ function TaskRow({ t, check }: { t: Task; check?: React.ReactNode }) {
           {c.traders[t.trader] || "Story"}　Lv.{t.min || "—"}　
           {maps.slice(0, 3).join(" / ")}
           {maps.length > 3 ? " …" : ""}
+          {state === "check" && reasons.includes(dialogueReason) && (
+            <span className="gold"> · 会話を確認</span>
+          )}
         </small>
       </button>
       <span className={"pill " + state} title={reasons.join(" / ")}>
@@ -924,15 +948,28 @@ function Tasks({ initial }: { initial: string }) {
     [kappa, toggle] = useState(false),
     [checked, pick] = useState<string[]>([]),
     [limit, more] = useState(60);
-  const filtered = c.tasks.filter(
+  const matches = c.tasks.filter(
     (t) =>
-      !t.story &&
+      !t.story && contains(t.name + " " + t.en + " " + c.traders[t.trader], q),
+  );
+  const filtered = matches.filter(
+    (t) =>
       (!kappa || t.kappa) &&
       (!trader || t.trader === trader) &&
       (!map || t.objectives.some((o) => o.maps.includes(map))) &&
-      (!filter || gate(t, p, c).state === filter) &&
-      contains(t.name + " " + t.en + " " + c.traders[t.trader], q),
+      (!filter ||
+        (filter === "dialogue"
+          ? needsDialogue(t, p, c)
+          : gate(t, p, c).state === filter)),
   );
+  const hidden = matches.length - filtered.length;
+  function clearFilters() {
+    filterBy("");
+    byTrader("");
+    byMap("");
+    toggle(false);
+    more(60);
+  }
   const pre = ancestors(c.tasks, p, checked);
   function bulk(state: State, include: boolean) {
     let next = p;
@@ -989,8 +1026,31 @@ function Tasks({ initial }: { initial: string }) {
             {labels[s as State] || "すべて"}
           </button>
         ))}
+        <button
+          aria-pressed={filter === "dialogue"}
+          className={filter === "dialogue" ? "on" : ""}
+          onClick={() => filterBy("dialogue")}
+        >
+          会話を確認
+        </button>
         <small>{filtered.length} 件</small>
       </div>
+      {hidden > 0 && (q.trim() || !filtered.length) ? (
+        <div className="hidden-matches row wrap" role="status">
+          <span>
+            {matches.length === 1
+              ? `${matches[0].name}（${labels[gate(matches[0], p, c).state]}）は現在の絞り込みで非表示です。`
+              : `${q.trim() ? "検索に一致する" : ""}${hidden}件が絞り込みで非表示です。`}
+          </span>
+          <button onClick={clearFilters}>絞り込みを解除</button>
+        </div>
+      ) : (
+        !matches.length && (
+          <p className="hint" role="status">
+            このモードに検索語と一致するタスクはありません。
+          </p>
+        )
+      )}
       <p className="hint">
         左のチェックで一括登録できます。受注可否は推定です。ゲーム内で確認した状態を優先してください。
       </p>
@@ -1958,7 +2018,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.3" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.4" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

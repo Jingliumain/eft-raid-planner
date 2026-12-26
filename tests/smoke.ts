@@ -35,6 +35,21 @@ try {
   await button("閉じる").click();
   await page.screenshot({ path: ".cache/start.png" });
   await button("進捗を登録").click();
+  if (offline) {
+    await button("受注可能").click();
+    await search.fill("saving the mole");
+    const row = page.locator(".taskrow").filter({ hasText: "Saving the Mole" });
+    assert.equal(await row.count(), 0);
+    await page.getByText(/Saving the Mole（要確認）/).waitFor();
+    await button("絞り込みを解除").click();
+    assert.equal(await search.inputValue(), "saving the mole");
+    await row.getByText("要確認").waitFor();
+    await button("会話を確認").click();
+    await search.fill("");
+    assert.equal(await page.locator(".taskrow").count(), 1);
+    await row.getByText("要確認").waitFor();
+    await button("すべて").click();
+  }
   for (const q of ["Shooting Cans", "Debut", "Saving the Mole"]) {
     await search.fill(q);
     await page

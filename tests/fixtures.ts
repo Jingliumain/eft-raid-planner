@@ -6,6 +6,7 @@ const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
   name,
   trader: "vendor",
   minPlayerLevel: 1,
+  otherRequirements: i === 2 ? [{ type: "dialogue", traders: ["vendor"] }] : [],
   objectives: [
     ...(i === 0 ? [{ id: "second", type: "visit", maps: [area] }] : []),
     {

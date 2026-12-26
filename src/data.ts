@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import Database from "@tauri-apps/plugin-sql";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  dialogueReason,
   type Area,
   type Mode,
   type Catalog,
@@ -323,9 +324,7 @@ export function normalize(
         req: t.taskRequirements || [],
         traderReq: t.traderRequirements || [],
         unknown: list(t.otherRequirements).map((r) =>
-          r.type === "dialogue"
-            ? "トレーダーと会話"
-            : "ゲーム内の特殊条件を確認",
+          r.type === "dialogue" ? dialogueReason : "ゲーム内の特殊条件を確認",
         ),
         delay: t.availableDelaySecondsMax || t.availableDelaySecondsMin || 0,
         prestige: t.requiredPrestige || 0,
