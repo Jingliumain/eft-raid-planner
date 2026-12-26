@@ -124,6 +124,28 @@ try {
   await page.locator("img.leaflet-image-layer").waitFor();
   await page.getByText(/オフラインです/).waitFor();
   await button("地図を開く").first().click();
+  if (!live) {
+    const label = page.locator(".exit-name");
+    await label.waitFor();
+    assert.equal(await label.innerText(), "Exit");
+    await button("脱出地点名").click();
+    await label.waitFor({ state: "hidden" });
+    assert(await page.locator(".exit-pin").isVisible());
+    await button("脱出地点名").click();
+    await label.waitFor();
+    await page.locator(".exit-list summary").click();
+    await button("Exit").click();
+    await page
+      .locator(".leaflet-popup-content")
+      .filter({ hasText: "Exit" })
+      .waitFor();
+    await page.locator(".leaflet-popup-close-button").click();
+    await button("脱出候補").click();
+    assert.equal(await page.locator(".exit-pin, .exit-list").count(), 0);
+    assert(await button("脱出地点名").isDisabled());
+    await button("脱出候補").click();
+    await fit();
+  }
   await button("階別図").click();
   await page.locator('.floor-maps image[href^="blob:"]').first().waitFor();
   await button("2Fの階別図").click();

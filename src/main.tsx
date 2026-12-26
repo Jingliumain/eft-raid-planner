@@ -2018,7 +2018,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.4" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.5" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

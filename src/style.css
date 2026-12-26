@@ -1299,3 +1299,70 @@ dialog:has(.guide) .between {
     width: 136px;
   }
 }
+
+.pin.exit-pin b {
+  border-radius: 9px;
+  border: 2px solid #071b19;
+  background: url("./exit.svg") center / 21px no-repeat;
+  box-shadow:
+    0 0 0 1px #c1ffe9,
+    0 2px 6px 2px #0009;
+}
+.exit-pin:hover b,
+.exit-pin:focus-visible b {
+  box-shadow:
+    0 0 0 3px white,
+    0 3px 9px #000a;
+}
+.exit-name {
+  visibility: hidden;
+  position: absolute;
+  display: block;
+  width: max-content;
+  max-width: min(156px, 37cqw);
+  padding: 4px 7px;
+  color: #defff4;
+  background: #061c1bea;
+  border: 1px solid #64c7ab;
+  border-radius: 6px;
+  font:
+    600 13px/1.2 "Segoe UI",
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: 0 2px 4px #0008;
+}
+.surface[data-names] .exit-name[data-placed] {
+  visibility: visible;
+}
+.exit-list {
+  margin-top: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 12px;
+}
+.exit-list summary {
+  padding: 11px 0;
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: 600;
+}
+.exit-list > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 7px;
+  margin: 8px 0 14px;
+}
+.exit-list button {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 42px;
+  overflow-wrap: anywhere;
+}
+.exit-list svg {
+  color: var(--mint);
+  flex: none;
+}

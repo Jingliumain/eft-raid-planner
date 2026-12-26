@@ -157,3 +157,12 @@ test("group nearby goals at their centre and restore all indices when zoomed in"
   );
   assert(pair[1].x <= 40);
 });
+
+test("make room for exit signs without shifting the exit point", () => {
+  const exit = { x: 100, y: 120 };
+  const free = { x: 20, y: 40 };
+  const [goal, other] = spread([{ ...exit }, free], 37, [exit]);
+  assert.deepEqual(exit, { x: 100, y: 120 });
+  assert(Math.abs(goal.x - exit.x) >= 35 || Math.abs(goal.y - exit.y) >= 33);
+  assert.deepEqual(other, free);
+});

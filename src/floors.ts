@@ -91,12 +91,14 @@ export function locateFloor(levels: Floor[], p: Point): Floor | undefined {
 
 // Offsets are in screen pixels. The route and anchor dots stay at the real coordinates.
 type Pixel = { x: number; y: number };
-export function spread(points: Pixel[], gap: number) {
+export function spread(points: Pixel[], gap: number, exits: Pixel[] = []) {
   const placed: Pixel[] = [];
   for (const origin of points) {
     let dest = origin;
     const free = (p: Pixel) =>
-      placed.every((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 >= gap ** 2);
+      exits.every(
+        (q) => Math.abs(p.x - q.x) >= 35 || Math.abs(p.y - q.y) >= 33,
+      ) && placed.every((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 >= gap ** 2);
     for (let ring = 1; !free(dest); ring++) {
       const steps = 16;
       for (let i = 0; i < steps; i++) {
