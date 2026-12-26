@@ -1002,3 +1002,143 @@ dialog:has(.guide) .between {
     scroll-margin-top: 90px;
   }
 }
+
+.floor-rail {
+  position: absolute;
+  z-index: 1040;
+  top: 58px;
+  right: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: calc(100% - 91px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  border: 1px solid #526570;
+  border-radius: 12px;
+  background: #0c151df2;
+  box-shadow: 0 3px 10px #0005;
+}
+.floor-rail button {
+  flex: none;
+  min-width: 43px;
+  height: 42px;
+  padding: 0 4px;
+  background: transparent;
+  border-color: transparent;
+  position: relative;
+  font-size: 14px;
+  color: #e4ebf0;
+  touch-action: manipulation;
+}
+.floor-rail button:hover {
+  background: #304454;
+}
+.floor-rail button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #271805;
+}
+.floor-rail i {
+  position: absolute;
+  right: 3px;
+  top: 4px;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--mint);
+}
+.floor-rail [aria-pressed="true"] i {
+  background: #205854;
+}
+.pin .pin-floor {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, -2px);
+  background: #101a24;
+  color: #fff;
+  border: 1px solid #8a9eaa;
+  padding: 1px 4px;
+  border-radius: 5px;
+  box-shadow: 0 1px 4px #0006;
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.goal-link {
+  justify-content: flex-start;
+  padding: 12px 7px;
+  font-weight: 400;
+  color: var(--text);
+  background: transparent;
+  text-align: left;
+  line-height: 1.6;
+  border: 1px solid transparent;
+  border-top-color: var(--line);
+  width: 100%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.goal-link b {
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--bg);
+}
+.goal-link svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+.floor-tag {
+  flex: none;
+  min-width: 48px;
+  text-align: center;
+  font-size: 12px;
+  background: #263848;
+  color: #c2e6f8;
+  border-radius: 6px;
+  padding: 3px 4px;
+}
+.mapcanvas .leaflet-marker-icon.pin:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+.surface {
+  container: map-surface / inline-size;
+}
+.mapcanvas:has(.leaflet-popup) .leaflet-tooltip.pin-info {
+  visibility: hidden;
+}
+.surface[data-floor] .pin-floor {
+  display: none;
+}
+@container map-surface (max-width:610px) {
+  .floor-rail {
+    flex-direction: row;
+    max-width: calc(100% - 16px);
+    top: auto;
+    bottom: 25px;
+    left: 50%;
+    right: auto;
+    width: max-content;
+    transform: translateX(-50%);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .floor-rail button {
+    min-width: clamp(34px, 11cqw, 46px);
+    padding: 0 3px;
+    font-size: 13px;
+  }
+  .floor-rail ~ .mapmsg {
+    bottom: 84px;
+    max-width: calc(100% - 20px);
+  }
+}

@@ -91,6 +91,17 @@ try {
       await page.locator(".leaflet-popup-close-button").click();
       await popup.waitFor({ state: "detached" });
     }
+    assert.equal(await button("2F").getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator('.pin[aria-label*="Debut"]').count(), 0);
+    await button("1F").click();
+    await page.locator('.pin[aria-label*="Debut"]').waitFor();
+    assert.equal(
+      await page.locator('.pin[aria-label*="Shooting Cans"]').count(),
+      0,
+    );
+    await page.locator('.pin[aria-label*="施錠扉"]').waitFor();
+    await button("全階").click();
+    await page.locator('.pin[aria-label*="Shooting Cans"]').waitFor();
     await button("鍵の場所").click();
     await page.setViewportSize({ width: 1330, height: 880 });
     await page.waitForFunction(
@@ -116,7 +127,7 @@ try {
   await page.mouse.up();
   const zoomed = await image.boundingBox();
   assert(zoomed!.width > before!.width);
-  await page.getByLabel("階層").selectOption({ index: 1 });
+  await button("2F").click();
   for (const label of ["鍵の場所", "巡回順", "脱出候補"])
     await button(label).click();
   await image.waitFor();
@@ -125,6 +136,14 @@ try {
     assert(Math.abs(after![k] - zoomed![k]) <= 1, "Map view changed: " + k);
   await page.locator("img.leaflet-image-layer").waitFor();
   await page.screenshot({ path: ".cache/map.png" });
+  if (offline) {
+    await page.locator(".goal-link").filter({ hasText: "Debut" }).click();
+    await page
+      .locator(".leaflet-popup-content")
+      .filter({ hasText: "Debut" })
+      .waitFor();
+    assert.equal(await button("1F").getAttribute("aria-pressed"), "true");
+  }
   await nav("出撃プラン");
   if (offline) {
     const task = page.getByRole("checkbox", { name: "Debut を出撃対象にする" });

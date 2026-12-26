@@ -16,7 +16,10 @@ const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
       requiredKeys: i ? [["room"]] : [],
       maps: [area],
       zones: [
-        { map: area, position: { x: 20 + i * 24, z: 25 + i * 18, y: 7.6 } },
+        {
+          map: area,
+          position: { x: 20 + i * 24, z: 25 + i * 18, y: i === 1 ? 1.5 : 7.6 },
+        },
       ],
     },
   ],
@@ -83,7 +86,9 @@ export const geometry = [
         ],
         coordinateRotation: 0,
         svgPath: "https://assets.tarkov.dev/maps/svg/Test.svg",
-        layers: [{ name: "2F", svgLayer: "Upper" }],
+        layers: [
+          { name: "2F", svgLayer: "Upper", extents: [{ height: [5, 9] }] },
+        ],
       },
     ],
   },

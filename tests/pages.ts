@@ -106,6 +106,13 @@ try {
   await page.locator(".pin").first().waitFor();
   await fit();
   await page.screenshot({ path: ".cache/pages-map.png" });
+  if (!live) {
+    await page.locator('.pin[aria-label*="Shooting Cans"]').first().click();
+    await page.getByRole("button", { name: "2F", pressed: true }).waitFor();
+    await page.locator(".leaflet-popup-close-button").click({ timeout: 5000 });
+    await button("全階").click();
+    await page.locator(".pin-floor").first().waitFor();
+  }
   // A fresh window must work without a previous tab or HTTP cache.
   await page.close();
   if (!live) await context.unrouteAll();

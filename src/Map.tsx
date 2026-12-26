@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { floors, locateFloor, spread } from "./floors";
 import { download, get, put, external } from "./data";
 import { type Entry, type Area, type Catalog, type Point } from "./model";
 import { ExternalLink, LocateFixed } from "lucide-react";
@@ -30,7 +31,12 @@ function loadSvg(url: string) {
     );
   return files.get(url)!;
 }
-type Pin = Point & { title: string; goal: string; index: number };
+type Pin = Point & {
+  title: string;
+  goal: string;
+  index: number;
+  level?: string;
+};
 
 // Leaflet positions the centre of the tooltip on the marker. Move it above
 // or below the pin without panning the map or overflowing the compact map.
@@ -39,7 +45,13 @@ function placeTip(map: L.Map, tooltip: L.Tooltip) {
   const position = tooltip.getLatLng();
   if (!box || !position) return;
   const { x, y } = map.latLngToContainerPoint(position);
-  const { x: width, y: height } = map.getSize();
+  const size = map.getSize();
+  const rail = map
+    .getContainer()
+    .parentElement?.querySelector<HTMLElement>(".floor-rail");
+  const side = rail && rail.offsetHeight > rail.offsetWidth;
+  const width = size.x - (side ? 66 : 0);
+  const height = size.y - (rail && !side ? 78 : 20);
   const w = box.offsetWidth,
     h = box.offsetHeight;
   const clamp = (v: number, limit: number) =>
@@ -48,7 +60,12 @@ function placeTip(map: L.Map, tooltip: L.Tooltip) {
   const top = clamp(y >= h + 28 ? y - h - 20 : y + 20, height - h);
   box.style.translate = left - x + w / 2 + "px " + (top - y + h / 2) + "px";
 }
-function pinText(title: string, detail?: string, height?: number) {
+function pinText(
+  title: string,
+  detail?: string,
+  height?: number,
+  floor?: string,
+) {
   const box = document.createElement("div");
   const heading = document.createElement("strong");
   heading.textContent = title;
@@ -58,9 +75,14 @@ function pinText(title: string, detail?: string, height?: number) {
     description.textContent = detail;
     box.append(description);
   }
-  if (Number.isFinite(height)) {
+  if (floor || Number.isFinite(height)) {
     const note = document.createElement("small");
-    note.textContent = "高さ " + height!.toFixed(1);
+    note.textContent = [
+      floor,
+      Number.isFinite(height) ? "高さ " + height!.toFixed(1) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     box.append(note);
   }
   return box;
@@ -92,21 +114,29 @@ export function MapView({
     [route, setRoute] = useState(true),
     [msg, setMsg] = useState("");
   const g = area.geometry;
-  const layers = (g?.layers || []).filter((x) => x.svgLayer);
+  const levels = useMemo(() => floors(g), [g]);
+  const chosen = levels.find((f) => f.id === floor);
+  const background = chosen?.svg;
+  const showFloors = !compact && levels.length > 0;
   const data = useMemo(() => {
     const points: Pin[] = [];
     entries.forEach(({ task, goals }, index) =>
       goals.forEach((o) => {
         for (const p of o.points.filter((p) => p.map === area.id)) {
+          if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+          const level = locateFloor(levels, p)?.id;
           if (
             !points.some(
               (a) =>
                 a.title === task.name &&
                 a.goal === o.text &&
-                Math.hypot(p.x - a.x, p.z - a.z) < 4,
+                a.level === level &&
+                (a.y === p.y ||
+                  Math.abs((a.y ?? Infinity) - (p.y ?? Infinity)) < 0.5) &&
+                Math.hypot(p.x - a.x, p.z - a.z) < 0.5,
             )
           )
-            points.push({ ...p, title: task.name, goal: o.text, index });
+            points.push({ ...p, title: task.name, goal: o.text, index, level });
         }
       }),
     );
@@ -122,7 +152,7 @@ export function MapView({
       ordered.push(points.shift()!);
     }
     return ordered;
-  }, [entries, area]);
+  }, [entries, area, levels]);
   const pointsKey = JSON.stringify(data);
   useEffect(() => {
     setFloor("");
@@ -168,6 +198,7 @@ export function MapView({
     });
     map.on("popupopen", (e) => {
       popup = e.popup;
+      activeTip?.close();
     });
     map.on("popupclose", () => {
       popup = undefined;
@@ -207,13 +238,17 @@ export function MapView({
           if (!alive) return;
           const xml = new DOMParser().parseFromString(text, "image/svg+xml");
           if (xml.documentElement.localName !== "svg") throw Error();
-          for (const layer of layers) {
-            const el = xml.getElementById(layer.svgLayer!);
-            if (el)
-              el.setAttribute(
-                "style",
-                layer.svgLayer === floor ? "display:inline" : "display:none",
-              );
+          for (const layer of levels) {
+            if (!layer.svg) continue;
+            const el = xml.getElementById(layer.svg);
+            if (el) {
+              el.style.display = layer.svg === background ? "inline" : "none";
+              if (
+                layer.svg === background &&
+                el.parentElement === xml.documentElement
+              )
+                xml.documentElement.append(el);
+            }
           }
           xml.documentElement.setAttribute("preserveAspectRatio", "none");
           blob = URL.createObjectURL(
@@ -238,9 +273,24 @@ export function MapView({
       images.remove();
       if (blob) URL.revokeObjectURL(blob);
     };
-  }, [area.id, compact, g, bounds, floor]);
+  }, [area.id, compact, g, bounds, levels, background]);
+  const filterPins = useRef<(level: string, focus?: number) => void>(() => {});
   useEffect(() => {
-    const pins = L.layerGroup().addTo(mapRef.current!);
+    const map = mapRef.current!;
+    const pins = L.layerGroup().addTo(map);
+    const lines = L.layerGroup().addTo(map);
+    const markers: {
+      marker: L.Marker;
+      location: L.LatLng;
+      level?: string;
+      number?: number;
+      color: string;
+    }[] = [];
+    let selected = floor;
+    function panPadding(): L.Point {
+      if (!showFloors) return L.point(10, 24);
+      return map.getSize().x <= 610 ? L.point(10, 88) : L.point(72, 24);
+    }
     function dot(
       p: Point,
       color: string,
@@ -248,7 +298,7 @@ export function MapView({
       value: string,
       size: number,
       detail?: string,
-      height?: number,
+      number?: number,
     ) {
       if (
         !Number.isFinite(p.x) ||
@@ -256,53 +306,65 @@ export function MapView({
         (g?.svgPath && !bounds.pad(0.025).contains(xy(p)))
       )
         return;
+      const level = locateFloor(levels, p);
+      const note = levels.length
+        ? level
+          ? level.label + "（推定）"
+          : "階不明"
+        : "";
+      const content = () =>
+        pinText(title, detail, number ? p.y : undefined, note);
+      const body = document.createElement("b");
+      body.style.width = body.style.height = size + "px";
+      body.style.background = color;
+      body.textContent = value;
+      if (number && level && !compact) {
+        const badge = document.createElement("span");
+        badge.className = "pin-floor";
+        badge.textContent = level.label;
+        body.append(badge);
+      }
       const icon = L.divIcon({
         className: "pin",
-        html:
-          '<b style="width:' +
-          size +
-          "px;height:" +
-          size +
-          "px;background:" +
-          color +
-          '">' +
-          value +
-          "</b>",
+        html: body,
         iconSize: [size, size],
       });
-      const marker = L.marker(xy(p), {
-        icon,
-        zIndexOffset: size * 100,
-      })
-        .bindTooltip(pinText(title, detail, height), {
+      const location = L.latLng(xy(p));
+      const marker = L.marker(location, { icon, zIndexOffset: size * 100 })
+        .bindTooltip(content(), {
           className: "pin-info",
           direction: "center",
           opacity: 1,
         })
-        .bindPopup(pinText(title, detail, height), {
+        .bindPopup(content(), {
           className: "pin-info",
           minWidth: 165,
           maxWidth: 410,
           maxHeight: compact ? 148 : 265,
-          autoPanPadding: [10, 12],
+          autoPanPaddingTopLeft: [10, 12],
+          autoPanPaddingBottomRight: panPadding(),
           offset: [0, -8],
-        })
-        .addTo(pins);
-      marker
-        .getElement()
-        ?.setAttribute(
-          "aria-label",
-          [title, detail].filter(Boolean).join(" · "),
-        );
-      marker.on("popupopen", () => marker.closeTooltip());
+        });
+      marker.on("add", () => {
+        marker
+          .getElement()
+          ?.setAttribute(
+            "aria-label",
+            [title, detail, note].filter(Boolean).join(" · "),
+          );
+      });
+      marker.on("popupopen", () => {
+        marker.closeTooltip();
+        if (!compact && !selected && level) setFloor(level.id);
+      });
       marker.on("tooltipopen", () => {
         if (marker.isPopupOpen()) marker.closeTooltip();
       });
+      markers.push({ marker, location, level: level?.id, number, color });
     }
     if (exits)
-      area.exits
-        .filter((e) => e.faction !== "scav")
-        .forEach((e) =>
+      for (const e of area.exits)
+        if (e.faction !== "scav")
           dot(
             e.position,
             "#71dfc2",
@@ -310,10 +372,9 @@ export function MapView({
             "↗",
             19,
             "脱出候補 · " + e.faction,
-          ),
-        );
+          );
     if (doors)
-      area.locks.forEach((e) =>
+      for (const e of area.locks)
         dot(
           e.position,
           "#f0f3f4",
@@ -321,15 +382,7 @@ export function MapView({
           "K",
           16,
           "施錠扉 · 必要な鍵",
-        ),
-      );
-    if (route)
-      L.polyline(data.map(xy), {
-        color: "#ffe9be",
-        weight: 2,
-        dashArray: "5 6",
-        interactive: false,
-      }).addTo(pins);
+        );
     data.forEach((p, i) =>
       dot(
         p,
@@ -338,31 +391,85 @@ export function MapView({
         String(i + 1),
         26,
         p.goal,
-        p.y,
+        i + 1,
       ),
     );
-    return () => {
-      pins.remove();
+
+    // Keep the selected marker and its open popup alive across floor changes.
+    const draw = (id: string, focus?: number) => {
+      selected = id;
+      lines.clearLayers();
+      const goals = markers.filter(({ marker, level, number }) => {
+        const visible = !id || !level || level === id;
+        if (visible && !pins.hasLayer(marker)) pins.addLayer(marker);
+        if (!visible && pins.hasLayer(marker)) pins.removeLayer(marker);
+        return visible && number !== undefined;
+      });
+      const anchors = goals.map((m) => map.latLngToLayerPoint(m.location));
+      const positions = spread(anchors, compact ? 28 : 42);
+      if (route)
+        L.polyline(
+          goals.map((m) => m.location),
+          { color: "#ffe9be", weight: 2, dashArray: "5 6", interactive: false },
+        ).addTo(lines);
+      goals.forEach(({ marker, location, color, number }, i) => {
+        const point = positions[i];
+        const moved = point !== anchors[i];
+        const pos = moved
+          ? map.layerPointToLatLng([point.x, point.y])
+          : location;
+        if (moved) {
+          L.polyline([location, pos], {
+            color,
+            weight: 2,
+            interactive: false,
+          }).addTo(lines);
+          L.circleMarker(location, {
+            color: "#10171a",
+            fillColor: color,
+            fillOpacity: 1,
+            radius: 4,
+            weight: 1.5,
+            interactive: false,
+          }).addTo(lines);
+        }
+        if (!marker.getLatLng().equals(pos)) marker.setLatLng(pos);
+        if (focus === number) marker.openPopup();
+      });
     };
-  }, [area, pointsKey, doors, exits, route, compact, c, bounds, xy]);
+    filterPins.current = draw;
+    draw(selected);
+    const reposition = () => draw(selected);
+    const resized = () => {
+      const padding = panPadding();
+      for (const { marker } of markers)
+        marker.getPopup()!.options.autoPanPaddingBottomRight = padding;
+    };
+    map.on("resize", resized);
+    map.on("zoomend", reposition);
+    return () => {
+      map.off("resize", resized);
+      map.off("zoomend", reposition);
+      lines.remove();
+      pins.remove();
+      filterPins.current = () => {};
+    };
+  }, [area, pointsKey, doors, exits, route, compact, c, bounds, xy, levels]);
+  useEffect(() => {
+    filterPins.current(floor);
+  }, [floor]);
+  function focusGoal(p: Pin, number: number) {
+    const id = p.level || "";
+    const map = mapRef.current!;
+    map.getContainer().scrollIntoView({ block: "center" });
+    map.setView(xy(p), Math.max(3, map.getZoom()), { animate: false });
+    setFloor(id);
+    filterPins.current(id, number);
+  }
   return (
     <div className={"mapwrap " + (compact ? "small" : "")}>
       {!compact && (
         <div className="row wrap">
-          <select
-            aria-label="階層"
-            aria-describedby="floor-help"
-            value={floor}
-            onChange={(e) => setFloor(e.target.value)}
-          >
-            <option value="">地上階</option>
-            {layers.map((l) => (
-              <option key={l.svgLayer} value={l.svgLayer}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <small id="floor-help">背景は選択階・目標ピンは全階</small>
           {[
             [exits, setExits, "脱出候補"],
             [doors, setDoors, "鍵の場所"],
@@ -384,7 +491,7 @@ export function MapView({
           )}
         </div>
       )}
-      <div className="surface">
+      <div className="surface" data-floor={floor || undefined}>
         <div ref={ref} className="mapcanvas" />
         <button
           aria-label="全体表示"
@@ -395,7 +502,33 @@ export function MapView({
         >
           <LocateFixed size={16} />
         </button>
-        {msg && <span className="mapmsg">{msg}</span>}
+        {showFloors && (
+          <div className="floor-rail" role="group" aria-label="表示階">
+            <button aria-pressed={!floor} onClick={() => setFloor("")}>
+              全階
+            </button>
+            {levels.map((f) => {
+              const count = data.filter((d) => d.level === f.id).length;
+              return (
+                <button
+                  key={f.id}
+                  aria-label={f.label}
+                  title={f.label + " · 目標 " + count + "件"}
+                  aria-pressed={floor === f.id}
+                  onClick={() => setFloor(f.id)}
+                >
+                  {f.label}
+                  {count > 0 && <i aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {(msg || (chosen?.layer && !background)) && (
+          <span role="status" className="mapmsg">
+            {msg || chosen?.label + "の背景なし · ピンのみ切替"}
+          </span>
+        )}
         <small className="credit">
           ©{" "}
           {g?.svgPath
@@ -407,13 +540,33 @@ export function MapView({
       {!compact && (
         <>
           <p className="hint">
-            番号は目標候補の近い順です。階層を切り替えても全階のピンを表示します。通行可否・脱出条件はゲーム内で確認してください。
+            {showFloors && (
+              <>
+                全階表示でピンを押すと推定階を表示します。緑の点は目標のある階です。階不明のピンはどの階にも残ります。
+                <br />
+              </>
+            )}
+            番号は巡回の参考順です。重なる番号は実際の地点と実線で結んでいます。
           </p>
           {data.map((a, i) => (
-            <div className="line" key={i}>
-              <b style={{ color: colors[a.index % colors.length] }}>{i + 1}</b>{" "}
-              {a.title} · {a.goal}
-            </div>
+            <button
+              className="goal-link"
+              key={i}
+              onClick={() => focusGoal(a, i + 1)}
+            >
+              <b style={{ background: colors[a.index % colors.length] }}>
+                {i + 1}
+              </b>
+              {showFloors && (
+                <span className="floor-tag">
+                  {levels.find((f) => f.id === a.level)?.label || "階不明"}
+                </span>
+              )}
+              <span>
+                {a.title} · {a.goal}
+              </span>
+              <LocateFixed size={16} />
+            </button>
           ))}
           {entries.flatMap((e) =>
             e.goals
