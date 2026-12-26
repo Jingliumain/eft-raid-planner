@@ -129,11 +129,15 @@ export type Geometry = {
   bounds: number[][];
   coordinateRotation: number;
   svgPath?: string;
+  transform?: number[];
+  tilePath?: string;
+  tileSize?: number;
   svgLayer?: string;
   author?: string;
   layers?: {
     name: string;
     svgLayer?: string;
+    tilePath?: string;
     extents?: { height: number[]; bounds?: number[][][] }[];
   }[];
 };

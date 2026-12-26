@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { floors, locateFloor, spread } from "../src/floors";
+import { clusters, floors, locateFloor, spread } from "../src/floors";
 import type { Geometry } from "../src/model";
 const g: Geometry = {
   svgPath: "example.svg",
@@ -120,4 +120,40 @@ test("separate coincident markers in screen pixels without moving distant marker
   for (const [i, p] of pins.entries())
     for (const q of pins.slice(i + 1))
       assert(Math.hypot(q.x - p.x, q.y - p.y) >= 42);
+});
+
+test("group nearby goals at their centre and restore all indices when zoomed in", () => {
+  const points = [
+    { x: 10, y: 16 },
+    { x: 76, y: 100 },
+    { x: 10, y: 20 },
+    { x: 76, y: 100 },
+  ];
+  const bins = clusters(points, 38);
+  assert.deepEqual(
+    bins.map((b) => [b.x, b.y]),
+    [
+      [10, 18],
+      [76, 100],
+    ],
+  );
+  assert.deepEqual(
+    bins.map((b) => b.indices.sort()),
+    [
+      [0, 2],
+      [1, 3],
+    ],
+  );
+  assert.deepEqual(
+    clusters(points, 0).map((b) => b.indices),
+    [[0], [1], [2], [3]],
+  );
+  const pair = spread(
+    [
+      { x: 0, y: 0 },
+      { x: 30, y: 0 },
+    ],
+    37,
+  );
+  assert(pair[1].x <= 40);
 });

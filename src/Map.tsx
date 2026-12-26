@@ -1,36 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { floors, locateFloor, spread } from "./floors";
-import { download, get, put, external } from "./data";
+import { floorImage, FloorMaps } from "./FloorMaps";
+import { clusters, floors, locateFloor, spread } from "./floors";
+import { external } from "./data";
 import { type Entry, type Area, type Catalog, type Point } from "./model";
-import { ExternalLink, LocateFixed } from "lucide-react";
+import { ExternalLink, LocateFixed, Layers } from "lucide-react";
 
-const files = new Map<string, Promise<string>>();
-function loadSvg(url: string) {
-  if (
-    !/^https:\/\/assets\.tarkov\.dev\/maps\/svg\/[a-zA-Z0-9._-]+\.svg$/.test(
-      url,
-    )
-  )
-    throw Error("地図URLが未対応です");
-  if (!files.has(url))
-    files.set(
-      url,
-      (async () => {
-        const cached = await get(url);
-        if (cached) return cached;
-        const text = await download(url);
-        if (!text.includes("<svg")) throw Error("地図データが不正です");
-        await put(url, text);
-        return text;
-      })().catch((e) => {
-        files.delete(url);
-        throw e;
-      }),
-    );
-  return files.get(url)!;
-}
 type Pin = Point & {
   title: string;
   goal: string;
@@ -113,6 +89,8 @@ export function MapView({
     [exits, setExits] = useState(!compact),
     [route, setRoute] = useState(true),
     [msg, setMsg] = useState("");
+  const [compare, setCompare] = useState(false);
+  const [frame, setFrame] = useState<L.LatLngBounds>();
   const g = area.geometry;
   const levels = useMemo(() => floors(g), [g]);
   const chosen = levels.find((f) => f.id === floor);
@@ -156,6 +134,7 @@ export function MapView({
   const pointsKey = JSON.stringify(data);
   useEffect(() => {
     setFloor("");
+    setCompare(false);
   }, [area.id]);
   const mapRef = useRef<L.Map | null>(null);
   const { xy, bounds } = useMemo(() => {
@@ -233,29 +212,12 @@ export function MapView({
     if (g?.svgPath)
       void (async () => {
         try {
-          // Render as an inert image. Never attach downloaded markup to the app DOM.
-          const text = await loadSvg(g.svgPath!);
-          if (!alive) return;
-          const xml = new DOMParser().parseFromString(text, "image/svg+xml");
-          if (xml.documentElement.localName !== "svg") throw Error();
-          for (const layer of levels) {
-            if (!layer.svg) continue;
-            const el = xml.getElementById(layer.svg);
-            if (el) {
-              el.style.display = layer.svg === background ? "inline" : "none";
-              if (
-                layer.svg === background &&
-                el.parentElement === xml.documentElement
-              )
-                xml.documentElement.append(el);
-            }
+          const url = await floorImage(g.svgPath!, levels, background);
+          if (!alive) {
+            URL.revokeObjectURL(url);
+            return;
           }
-          xml.documentElement.setAttribute("preserveAspectRatio", "none");
-          blob = URL.createObjectURL(
-            new Blob([new XMLSerializer().serializeToString(xml)], {
-              type: "image/svg+xml",
-            }),
-          );
+          blob = url;
           L.imageOverlay(blob, bounds)
             .on("load", () => {
               if (alive) setMsg("");
@@ -274,11 +236,46 @@ export function MapView({
       if (blob) URL.revokeObjectURL(blob);
     };
   }, [area.id, compact, g, bounds, levels, background]);
+  const comparing = showFloors && compare;
+  useEffect(() => {
+    if (!comparing) return;
+    const map = mapRef.current!;
+    const box = L.rectangle(map.getBounds(), {
+      color: "#fff3cb",
+      weight: 1.5,
+      dashArray: "4 5",
+      fill: false,
+      interactive: false,
+    }).addTo(map);
+    const update = () => {
+      const center = map.getCenter();
+      const extent = map.getBounds();
+      const half = Math.min(
+        50,
+        (extent.getEast() - extent.getWest()) * 0.4,
+        (extent.getNorth() - extent.getSouth()) * 0.5,
+      );
+      const next = L.latLngBounds(
+        [center.lat - half * 0.6, center.lng - half],
+        [center.lat + half * 0.6, center.lng + half],
+      );
+      setFrame(next);
+      box.setBounds(next);
+    };
+    update();
+    map.on("moveend resize", update);
+    return () => {
+      map.off("moveend resize", update);
+      box.remove();
+    };
+  }, [comparing, area.id]);
+
   const filterPins = useRef<(level: string, focus?: number) => void>(() => {});
   useEffect(() => {
     const map = mapRef.current!;
     const pins = L.layerGroup().addTo(map);
     const lines = L.layerGroup().addTo(map);
+    const groups = L.layerGroup().addTo(map);
     const markers: {
       marker: L.Marker;
       location: L.LatLng;
@@ -341,7 +338,7 @@ export function MapView({
           minWidth: 165,
           maxWidth: 410,
           maxHeight: compact ? 148 : 265,
-          autoPanPaddingTopLeft: [10, 12],
+          autoPanPaddingTopLeft: [10, showFloors ? 52 : 12],
           autoPanPaddingBottomRight: panPadding(),
           offset: [0, -8],
         });
@@ -399,22 +396,72 @@ export function MapView({
     const draw = (id: string, focus?: number) => {
       selected = id;
       lines.clearLayers();
+      groups.clearLayers();
       const goals = markers.filter(({ marker, level, number }) => {
         const visible = !id || !level || level === id;
-        if (visible && !pins.hasLayer(marker)) pins.addLayer(marker);
         if (!visible && pins.hasLayer(marker)) pins.removeLayer(marker);
+        if (visible && !number && !pins.hasLayer(marker)) pins.addLayer(marker);
         return visible && number !== undefined;
       });
       const anchors = goals.map((m) => map.latLngToLayerPoint(m.location));
-      const positions = spread(anchors, compact ? 28 : 42);
-      if (route)
+      const overview = map.getZoom() < 2;
+      const bins = clusters(anchors, overview ? 38 : 0);
+      const positions = spread(bins, overview ? 30 : compact || id ? 29 : 37);
+      if (route && bins.length > 1)
         L.polyline(
-          goals.map((m) => m.location),
+          bins.map((b) => map.layerPointToLatLng([b.x, b.y])),
           { color: "#ffe9be", weight: 2, dashArray: "5 6", interactive: false },
         ).addTo(lines);
-      goals.forEach(({ marker, location, color, number }, i) => {
+      bins.forEach((bin, i) => {
         const point = positions[i];
-        const moved = point !== anchors[i];
+        const members = bin.indices.map((j) => goals[j]);
+        if (members.length > 1) {
+          for (const m of members) pins.removeLayer(m.marker);
+          const center = map.layerPointToLatLng([bin.x, bin.y]);
+          const label = document.createElement("b");
+          label.textContent = members.length + "件";
+          const colors = [...new Set(members.map((m) => m.color))];
+          label.style.background = colors.length === 1 ? colors[0] : "#f5efe3";
+          const icon = L.divIcon({
+            className: "goal-group",
+            html: label,
+            iconSize: [38, 34],
+          });
+          const group = L.marker(center, { icon, zIndexOffset: 3200 }).addTo(
+            groups,
+          );
+          group
+            .getElement()
+            ?.setAttribute("aria-label", "目標" + members.length + "件を拡大");
+          group.on("click", () => {
+            map.closePopup();
+            const radius = Math.max(
+              ...members.map((m) => map.distance(m.location, center)),
+            );
+            // Leave room for the comparison panel and the bottom controls.
+            const size = map.getSize();
+            const available = Math.min(size.x * 0.7, size.y * 0.55);
+            const zoom =
+              Math.floor(4 * Math.log2(available / (2 * radius))) / 4;
+            map.setView(
+              center,
+              Math.max(
+                map.getZoom() + 0.5,
+                Math.min(zoom, radius > 16 ? 2.25 : 3),
+              ),
+              { animate: false },
+            );
+            if (
+              showFloors &&
+              new Set(members.map((m) => m.level).filter(Boolean)).size > 1
+            )
+              setCompare(true);
+          });
+          return;
+        }
+        const { marker, location, color, number } = members[0];
+        if (!pins.hasLayer(marker)) pins.addLayer(marker);
+        const moved = point !== bin;
         const pos = moved
           ? map.layerPointToLatLng([point.x, point.y])
           : location;
@@ -450,6 +497,7 @@ export function MapView({
     return () => {
       map.off("resize", resized);
       map.off("zoomend", reposition);
+      groups.remove();
       lines.remove();
       pins.remove();
       filterPins.current = () => {};
@@ -491,62 +539,106 @@ export function MapView({
           )}
         </div>
       )}
-      <div className="surface" data-floor={floor || undefined}>
-        <div ref={ref} className="mapcanvas" />
-        <button
-          aria-label="全体表示"
-          className="fit"
-          onClick={() => {
-            reset.current();
-          }}
-        >
-          <LocateFixed size={16} />
-        </button>
-        {showFloors && (
-          <div className="floor-rail" role="group" aria-label="表示階">
-            <button aria-pressed={!floor} onClick={() => setFloor("")}>
-              全階
+      <div className="atlas">
+        <div className="surface" data-floor={floor || undefined}>
+          <div ref={ref} className="mapcanvas" />
+          <button
+            aria-label="全体表示"
+            className="fit"
+            onClick={() => {
+              reset.current();
+            }}
+          >
+            <LocateFixed size={16} />
+          </button>
+          {showFloors && (
+            <button
+              className="compare-toggle"
+              aria-pressed={compare}
+              onClick={() => setCompare(!compare)}
+            >
+              <Layers size={15} />
+              階別図
             </button>
-            {levels.map((f) => {
-              const count = data.filter((d) => d.level === f.id).length;
-              return (
-                <button
-                  key={f.id}
-                  aria-label={f.label}
-                  title={f.label + " · 目標 " + count + "件"}
-                  aria-pressed={floor === f.id}
-                  onClick={() => setFloor(f.id)}
-                >
-                  {f.label}
-                  {count > 0 && <i aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </div>
+          )}
+          {showFloors && (
+            <div className="floor-rail" role="group" aria-label="表示階">
+              <button aria-pressed={!floor} onClick={() => setFloor("")}>
+                全階
+              </button>
+              {levels.map((f) => {
+                const count = data.filter((d) => d.level === f.id).length;
+                return (
+                  <button
+                    key={f.id}
+                    aria-label={f.label}
+                    title={f.label + " · 目標 " + count + "件"}
+                    aria-pressed={floor === f.id}
+                    onClick={() => setFloor(f.id)}
+                  >
+                    {f.label}
+                    {count > 0 && <i aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {(msg || (chosen?.layer && !background)) && (
+            <span role="status" className="mapmsg">
+              {msg || chosen?.label + "の主地図は地上図です"}
+            </span>
+          )}
+          <small className="credit">
+            ©{" "}
+            {g?.svgPath
+              ? (g.author ? g.author + " · " : "") + "CC BY-NC-SA 4.0 · "
+              : ""}
+            tarkov.dev
+          </small>
+        </div>
+        {comparing && frame && g?.svgPath && (
+          <FloorMaps
+            key={area.id}
+            geometry={g}
+            path={g.svgPath}
+            levels={levels}
+            selected={floor}
+            choose={setFloor}
+            bounds={bounds}
+            frame={frame}
+            marks={[
+              ...(doors
+                ? area.locks
+                    .filter(
+                      ({ position: p }) =>
+                        Number.isFinite(p.x) && Number.isFinite(p.z),
+                    )
+                    .map(({ position: p }) => ({
+                      point: L.latLng(xy(p)),
+                      level: locateFloor(levels, p)?.id,
+                      color: "#fff",
+                    }))
+                : []),
+              ...data.map((p, i) => ({
+                point: L.latLng(xy(p)),
+                level: p.level,
+                color: colors[p.index % colors.length],
+                number: i + 1,
+              })),
+            ]}
+          />
         )}
-        {(msg || (chosen?.layer && !background)) && (
-          <span role="status" className="mapmsg">
-            {msg || chosen?.label + "の背景なし · ピンのみ切替"}
-          </span>
-        )}
-        <small className="credit">
-          ©{" "}
-          {g?.svgPath
-            ? (g.author ? g.author + " · " : "") + "CC BY-NC-SA 4.0 · "
-            : ""}
-          tarkov.dev
-        </small>
       </div>
       {!compact && (
         <>
           <p className="hint">
             {showFloors && (
               <>
-                全階表示でピンを押すと推定階を表示します。緑の点は目標のある階です。階不明のピンはどの階にも残ります。
+                「階別図」で中央の枠内を比較できます。緑の点は目標のある階です。階不明のピンは主地図の全階に残ります。
                 <br />
               </>
             )}
-            番号は巡回の参考順です。重なる番号は実際の地点と実線で結んでいます。
+            「○件」を押すと目標を拡大します。番号は巡回の参考順、実線の先の点が本来の位置です。
           </p>
           {data.map((a, i) => (
             <button

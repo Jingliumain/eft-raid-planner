@@ -143,6 +143,25 @@ try {
       .filter({ hasText: "Debut" })
       .waitFor();
     assert.equal(await button("1F").getAttribute("aria-pressed"), "true");
+    await page.locator(".leaflet-popup-close-button").click();
+    await button("全階").click();
+    await button("全体表示").click();
+    for (
+      let i = 0;
+      i < 4 && !(await page.locator(".goal-group").count());
+      i++
+    ) {
+      await page.locator(".leaflet-control-zoom-out").click();
+      await page.waitForFunction(
+        () => !document.querySelector(".leaflet-zoom-anim"),
+      );
+    }
+    await page.locator(".goal-group").first().click({ timeout: 5000 });
+    await page.locator(".floor-maps").waitFor();
+    await button("2Fの階別図").click();
+    assert.equal(await button("2F").getAttribute("aria-pressed"), "true");
+    await page.locator('.pin[aria-label*="Shooting Cans"]').waitFor();
+    assert.equal(await page.locator('.pin[aria-label*="Debut"]').count(), 0);
   }
   await nav("出撃プラン");
   if (offline) {

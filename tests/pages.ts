@@ -123,6 +123,13 @@ try {
   await page.locator(".entry").filter({ hasText: "Shooting Cans" }).waitFor();
   await page.locator("img.leaflet-image-layer").waitFor();
   await page.getByText(/オフラインです/).waitFor();
+  await button("地図を開く").first().click();
+  await button("階別図").click();
+  await page.locator('.floor-maps image[href^="blob:"]').first().waitFor();
+  await button("2Fの階別図").click();
+  assert.equal(await button("2F").getAttribute("aria-pressed"), "true");
+  await fit();
+  await button("階別図").click();
   await button("使い方").click();
   await page
     .frameLocator("iframe.guide")

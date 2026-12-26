@@ -98,12 +98,12 @@ export function spread(points: Pixel[], gap: number) {
     const free = (p: Pixel) =>
       placed.every((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 >= gap ** 2);
     for (let ring = 1; !free(dest); ring++) {
-      const steps = ring * 8;
+      const steps = 16;
       for (let i = 0; i < steps; i++) {
         const angle = (i * 2 * Math.PI) / steps - Math.PI / 2;
         dest = {
-          x: origin.x + Math.round(Math.cos(angle) * (gap + 2) * ring),
-          y: origin.y + Math.round(Math.sin(angle) * (gap + 2) * ring),
+          x: origin.x + Math.round(Math.cos(angle) * 5 * ring),
+          y: origin.y + Math.round(Math.sin(angle) * 5 * ring),
         };
         if (free(dest)) break;
       }
@@ -111,4 +111,29 @@ export function spread(points: Pixel[], gap: number) {
     placed.push(dest);
   }
   return placed;
+}
+
+// Merge close centres at overview scale, keeping the original goal indices.
+// Comparing centres avoids joining a whole route through a chain of neighbours.
+export function clusters(points: Pixel[], radius: number) {
+  const groups: { x: number; y: number; indices: number[] }[] = [];
+  for (const [index, point] of points.entries()) {
+    const group = { ...point, indices: [index] };
+    if (radius > 0) {
+      for (let i = 0; i < groups.length; i++) {
+        const other = groups[i];
+        if (Math.hypot(group.x - other.x, group.y - other.y) >= radius)
+          continue;
+        const weight =
+          other.indices.length / (group.indices.length + other.indices.length);
+        group.x += (other.x - group.x) * weight;
+        group.y += (other.y - group.y) * weight;
+        group.indices.push(...other.indices);
+        groups.splice(i, 1);
+        i = -1;
+      }
+    }
+    groups.push(group);
+  }
+  return groups.sort((a, b) => Math.min(...a.indices) - Math.min(...b.indices));
 }

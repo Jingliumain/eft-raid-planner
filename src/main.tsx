@@ -1945,7 +1945,7 @@ function Settings() {
       <div className="panel">
         <h2>データとクレジット</h2>
         <p>
-          {web ? "Web 版 v0.2.1" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.2" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
