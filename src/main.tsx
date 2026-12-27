@@ -80,6 +80,7 @@ import {
   preview,
 } from "./backup";
 import { web, useWebApp, WebSettings, WebStatus } from "./web";
+import { withFailedRetreat } from "./failedRetreat";
 import { seasonProgress, withSeasonTasks, winterNews } from "./season";
 import "./style.css";
 
@@ -252,9 +253,10 @@ function App() {
   }, [mode, nonce, ready]);
   const catalog = useMemo(
     () =>
-      rawCatalog && mode === "pvp-season"
-        ? withSeasonTasks(rawCatalog)
-        : rawCatalog,
+      rawCatalog &&
+      withFailedRetreat(
+        mode === "pvp-season" ? withSeasonTasks(rawCatalog) : rawCatalog,
+      ),
     [rawCatalog, mode],
   );
   const key = mode === "pvp-season" ? mode + ":" + catalog?.season : mode;
@@ -1425,9 +1427,11 @@ function Detail({ task: t }: { task: Task }) {
             <b>攻略情報をもとに先行登録</b>
             <p>{t.note}</p>
             <small>
-              {t.objectives.length
-                ? "進行中にすると出撃プランに反映されます。目標の座標は未配信です。"
-                : "目標未確定のため手動記録のみです。"}
+              {!t.objectives.length
+                ? "目標未確定のため手動記録のみです。"
+                : t.objectives.some((o) => o.points.length)
+                  ? "進行中にすると出撃プランとマップに反映されます。"
+                  : "進行中にすると出撃プランに反映されます。目標の座標は未配信です。"}
             </small>
           </div>
         </>
@@ -2303,7 +2307,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.10" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.11" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
