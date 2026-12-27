@@ -5,6 +5,7 @@ const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
   normalizedName: name,
   name,
   trader: "vendor",
+  map: i === 1 ? null : area,
   minPlayerLevel: 1,
   otherRequirements: i === 2 ? [{ type: "dialogue", traders: ["vendor"] }] : [],
   objectives: [

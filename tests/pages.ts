@@ -91,6 +91,20 @@ try {
   await fit();
   await nav("次の出撃");
   await button("進捗を登録").click();
+  if (!live) {
+    const locations = () => page.locator(".task-location").allInnerTexts();
+    await button("場所で並べ替え").click();
+    assert.deepEqual(await locations(), [
+      "Ground Zero",
+      "Ground Zero",
+      "任意のマップ",
+    ]);
+    await button("場所の降順").click();
+    assert.equal((await locations())[0], "任意のマップ");
+    await fit();
+    await button("標準の並び順に戻す").click();
+    assert.deepEqual(await locations(), []);
+  }
   await page.getByRole("searchbox").fill("Shooting Cans");
   await page
     .locator(".taskrow")

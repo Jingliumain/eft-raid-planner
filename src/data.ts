@@ -312,6 +312,7 @@ export function normalize(
       });
       return {
         id: t.id,
+        location: t.map ?? null,
         name: tr("tasks", t.name, en),
         en,
         story: false,
@@ -468,6 +469,7 @@ function validCatalog(c: Catalog, mode: Mode): boolean {
     o.points.every(dict);
   const validTask = (t: Task) =>
     typeof t.id === "string" &&
+    (t.location == null || typeof t.location === "string") &&
     typeof t.name === "string" &&
     typeof t.en === "string" &&
     strings(t.excludes) &&

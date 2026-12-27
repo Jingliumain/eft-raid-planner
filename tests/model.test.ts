@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   fresh,
+  orderTasks,
+  taskLocation,
   ancestors,
   mark,
   gate,
@@ -300,4 +302,71 @@ test("corrupt cached catalogs are discarded without accepting empty season IDs",
   ])
     assert.equal(readCatalog(s, "regular"), undefined);
   assert.equal(readCatalog(JSON.stringify(c), "pvp-season"), undefined);
+});
+
+test("location order uses the task map, keeps ties stable, and leaves the original list intact", () => {
+  const maps = [
+    "Customs",
+    "Interchange",
+    "Woods",
+    "Ground Zero",
+    "Ground Zero 21+",
+  ].map(
+    (name) =>
+      ({
+        id: name,
+        name,
+        slug: name === "Ground Zero 21+" ? "ground-zero-21" : name,
+      }) as Area,
+  );
+  const tasks = [
+    task("first", { location: "Ground Zero" }),
+    task("second", { location: "Ground Zero" }),
+    task("aquarius", { location: "Customs" }),
+    task("supply", { location: "Woods" }),
+    task("supplier", { location: null }),
+    task("fuel", { location: "Interchange" }),
+    task("pending", { announced: true }),
+  ];
+  const ids = (order: "asc" | "desc" | "default") =>
+    orderTasks(tasks, maps, order).map((r) => r.task.id);
+  assert.deepEqual(ids("desc"), [
+    "supply",
+    "fuel",
+    "first",
+    "second",
+    "aquarius",
+    "supplier",
+    "pending",
+  ]);
+  assert.deepEqual(ids("asc"), [
+    "supplier",
+    "aquarius",
+    "first",
+    "second",
+    "fuel",
+    "supply",
+    "pending",
+  ]);
+  assert.deepEqual(ids("default"), [
+    "first",
+    "second",
+    "aquarius",
+    "supply",
+    "supplier",
+    "fuel",
+    "pending",
+  ]);
+  const cached = task("old", {
+    objectives: [goal("visit", { maps: ["Ground Zero", "Ground Zero 21+"] })],
+  });
+  assert.equal(taskLocation(cached, maps), "Ground Zero");
+});
+
+test("cache retains the difference between any map and objectives on a particular map", () => {
+  const c = normalize(files, "regular", geometry, story);
+  const saved = readCatalog(JSON.stringify(c), "regular")!;
+  assert.equal(taskLocation(saved.tasks[0], saved.maps), "Ground Zero");
+  assert.equal(taskLocation(saved.tasks[1], saved.maps), "任意のマップ");
+  assert.deepEqual(saved.tasks[1].objectives[0].maps, ["sandbox"]);
 });

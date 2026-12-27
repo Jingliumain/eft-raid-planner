@@ -22,6 +22,8 @@ import {
   RefreshCw,
   Search,
   ChevronDown,
+  ChevronUp,
+  ArrowUpDown,
   AlertTriangle,
   Flag,
   Target,
@@ -48,6 +50,8 @@ import {
   visibleGoals,
   here,
   reconcile,
+  orderTasks,
+  type LocationOrder,
   type Task,
   type Profile,
   type Mode,
@@ -164,6 +168,7 @@ function App() {
     [error, setError] = useState(""),
     [saveError, setSaveError] = useState("");
   const [page, setPage] = useState<Page>("次の出撃"),
+    [order, setOrder] = useState<LocationOrder>("default"),
     [taskFilter, setTaskFilter] = useState(""),
     [task, openTask] = useState(""),
     [weapon, setWeapon] = useState(""),
@@ -178,7 +183,12 @@ function App() {
   useEffect(() => {
     (async () => {
       try {
-        const [auth, last] = await Promise.all([get("profiles"), get("mode")]);
+        const [auth, last, sort] = await Promise.all([
+          get("profiles"),
+          get("mode"),
+          get("taskOrder").catch(() => undefined),
+        ]);
+        if (sort === "asc" || sort === "desc") setOrder(sort);
         if (last && Object.hasOwn(modes, last)) changeMode(last as Mode);
         setArchive(auth ? readBackup(auth) : { version: 1, profiles: {} });
       } catch {
@@ -208,7 +218,9 @@ function App() {
           !old ||
           force ||
           Date.now() - old.updated > 86400000 ||
-          (mode === "pvp-season" && !old.seasonName && navigator.onLine)
+          (navigator.onLine &&
+            ((mode === "pvp-season" && !old.seasonName) ||
+              old.tasks.some((t) => !t.story && t.location === undefined)))
         ) {
           const next = await fetchCatalog(mode, old);
           if (!live) return;
@@ -464,7 +476,16 @@ function App() {
           {page === "次の出撃" ? (
             <Home />
           ) : page === "タスク" ? (
-            <Tasks initial={taskFilter} />
+            <Tasks
+              initial={taskFilter}
+              order={order}
+              onOrder={(value) => {
+                setOrder(value);
+                void put("taskOrder", value).catch(() =>
+                  setSaveError("並べ替え設定の保存に失敗しました"),
+                );
+              }}
+            />
           ) : page === "ストーリー" ? (
             <Story />
           ) : page === "出撃プラン" ? (
@@ -911,7 +932,15 @@ function EntryList() {
     </>
   );
 }
-function TaskRow({ t, check }: { t: Task; check?: React.ReactNode }) {
+function TaskRow({
+  t,
+  check,
+  location,
+}: {
+  t: Task;
+  check?: React.ReactNode;
+  location?: string;
+}) {
   const { p, c, openTask, set } = useStore(),
     { state, reasons } = gate(t, p, c);
   const maps = [...new Set(t.objectives.flatMap((o) => o.maps))]
@@ -920,19 +949,30 @@ function TaskRow({ t, check }: { t: Task; check?: React.ReactNode }) {
   return (
     <div className="taskrow">
       {check}
-      <button className="taskname" onClick={() => openTask(t.id)}>
-        <b>
-          {t.name} {t.announced && <small className="gold">先行登録</small>}{" "}
-          {t.kappa && <small className="gold">Kappa</small>}
-        </b>
-        <small>
-          {c.traders[t.trader] || "Story"}　Lv.{t.min || "—"}　
-          {maps.slice(0, 3).join(" / ")}
-          {maps.length > 3 ? " …" : ""}
-          {state === "check" && reasons.includes(dialogueReason) && (
-            <span className="gold"> · 会話を確認</span>
-          )}
-        </small>
+      <button
+        className={location ? "taskname by-location" : "taskname"}
+        onClick={() => openTask(t.id)}
+      >
+        <span>
+          <b>
+            {t.name} {t.announced && <small className="gold">先行登録</small>}{" "}
+            {t.kappa && <small className="gold">Kappa</small>}
+          </b>
+          <small>
+            {c.traders[t.trader] || "Story"}　Lv.{t.min || "—"}　
+            {maps.length > 0 && (!location || !maps.includes(location)) && (
+              <>
+                {" · "}
+                {maps.slice(0, 3).join(" / ")}
+                {maps.length > 3 ? " …" : ""}
+              </>
+            )}
+            {state === "check" && reasons.includes(dialogueReason) && (
+              <span className="gold"> · 会話を確認</span>
+            )}
+          </small>
+        </span>
+        {location && <span className="task-location">{location}</span>}
       </button>
       <span className={"pill " + state} title={reasons.join(" / ")}>
         {labels[state]}
@@ -952,7 +992,15 @@ function TaskRow({ t, check }: { t: Task; check?: React.ReactNode }) {
     </div>
   );
 }
-function Tasks({ initial }: { initial: string }) {
+function Tasks({
+  initial,
+  order,
+  onOrder,
+}: {
+  initial: string;
+  order: LocationOrder;
+  onOrder: (value: LocationOrder) => void;
+}) {
   const { p, c, set } = useStore();
   const [q, setQ] = useState(""),
     [filter, filterBy] = useState(initial),
@@ -987,6 +1035,7 @@ function Tasks({ initial }: { initial: string }) {
             ? needsDialogue(t, p, c)
             : gate(t, p, c).state === filter)),
   );
+  const rows = orderTasks(filtered, c.maps, order);
   const hidden = matches.length - filtered.length;
   function clearFilters() {
     filterBy("");
@@ -1039,6 +1088,38 @@ function Tasks({ initial }: { initial: string }) {
           />{" "}
           Kappa
         </label>
+        <div className="location-sort" role="group" aria-label="場所で並べ替え">
+          <button
+            className={order !== "default" ? "on" : ""}
+            aria-label={
+              order === "default"
+                ? "場所で並べ替え"
+                : order === "desc"
+                  ? "場所の降順"
+                  : "場所の昇順"
+            }
+            title={order === "desc" ? "場所の昇順に変更" : "場所の降順に変更"}
+            onClick={() => onOrder(order === "desc" ? "asc" : "desc")}
+          >
+            場所
+            {order === "default" ? (
+              <ArrowUpDown size={15} />
+            ) : order === "desc" ? (
+              <ChevronDown size={16} />
+            ) : (
+              <ChevronUp size={16} />
+            )}
+          </button>
+          {order !== "default" && (
+            <button
+              aria-label="標準の並び順に戻す"
+              title="標準の並び順に戻す"
+              onClick={() => onOrder("default")}
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
       </div>
       <div className="row wrap tabs">
         {["", ...statusOptions].map((s) => (
@@ -1114,8 +1195,9 @@ function Tasks({ initial }: { initial: string }) {
           <button onClick={() => pick([])}>解除</button>
         </div>
       )}
-      {filtered.slice(0, limit).map((t) => (
+      {rows.slice(0, limit).map(({ task: t, location }) => (
         <TaskRow
+          location={location}
           key={t.id}
           t={t}
           check={
@@ -2083,7 +2165,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.6" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.7" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

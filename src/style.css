@@ -1383,3 +1383,42 @@ dialog:has(.guide) .between {
 .winter-info p {
   margin: 5px 0;
 }
+.location-sort {
+  display: inline-flex;
+  gap: 4px;
+}
+.location-sort button + button {
+  padding-inline: 9px;
+}
+.taskname.by-location {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.task-location {
+  color: var(--mint);
+  font-size: 13px;
+  flex: 0 0 128px;
+}
+@media (max-width: 960px) {
+  .taskname.by-location {
+    display: block;
+  }
+  .task-location {
+    display: block;
+    margin-top: 3px;
+  }
+}
+@media (min-width: 961px) {
+  .taskrow:has(.by-location) {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) 68px 88px 44px;
+  }
+  .taskrow:has(.by-location) .pill {
+    justify-self: start;
+  }
+  .taskrow:has(.by-location) > button:last-child {
+    grid-column: 5;
+  }
+}

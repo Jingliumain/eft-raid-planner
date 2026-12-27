@@ -75,6 +75,8 @@ export type Objective = {
   need?: string;
 };
 export type Task = {
+  // null means any location. Older offline catalogs have no location field.
+  location?: string | null;
   seasonal?: boolean;
   announced?: boolean;
   previousId?: string;
@@ -166,6 +168,43 @@ export type Catalog = {
   seasonName?: string;
   storyDate?: string;
 };
+export type LocationOrder = "default" | "desc" | "asc";
+
+export function taskLocation(t: Task, maps: Area[]): string {
+  if (t.announced) return "場所未確認";
+  if (t.location === null) return "任意のマップ";
+  if (t.location !== undefined)
+    return maps.find((m) => m.id === t.location)?.name ?? "場所未確認";
+
+  // A cached pre-v0.2.7 task can still be sorted while offline.
+  const ids = new Set(t.objectives.flatMap((o) => o.maps));
+  const names = new Set(
+    maps
+      .filter((m) => ids.has(m.id))
+      .map((m) => (m.slug === "ground-zero-21" ? "Ground Zero" : m.name)),
+  );
+  return names.size === 1 ? [...names][0] : "任意のマップ";
+}
+
+export function orderTasks(tasks: Task[], maps: Area[], order: LocationOrder) {
+  const rows = tasks.map((task) => ({
+    task,
+    location: order === "default" ? "" : taskLocation(task, maps),
+  }));
+  if (order === "default") return rows;
+  // Keep the original order within each map. Unknown locations stay last.
+  const key = (place: string) => (place === "任意のマップ" ? "" : place);
+  return rows.sort((a, b) => {
+    if (a.location === b.location) return 0;
+    if (a.location === "場所未確認") return 1;
+    if (b.location === "場所未確認") return -1;
+    return (
+      (order === "desc" ? -1 : 1) *
+      key(a.location).localeCompare(key(b.location), "en")
+    );
+  });
+}
+
 export const uid = (t: Task, o: Objective) => t.id + "/" + o.id;
 export const remaining = (p: Profile, t: Task, o: Objective) =>
   Math.max(0, o.count - (p.progress[uid(t, o)] || 0));
