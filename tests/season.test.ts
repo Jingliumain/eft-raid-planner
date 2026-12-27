@@ -1,3 +1,7 @@
+import { files, geometry, story } from "./fixtures";
+import { normalize } from "../src/data";
+import { exitDetails } from "../src/extracts";
+import { here, pack, type Area } from "../src/model";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, gate, mark, type Catalog } from "../src/model";
@@ -26,17 +30,17 @@ test("announcement tasks belong only to UNTAR, require confirmation and have no 
   }
   const c = withSeasonTasks(base);
   assert.equal(base.tasks.length, 0);
-  const [peace, drops] = c.tasks;
+  const [peace, , , , drops] = c.tasks;
   assert.equal(gate(peace, fresh(), c).state, "check");
   assert.equal(gate(drops, fresh(), c).state, "locked");
   const done = mark(fresh(), peace.id, "complete");
   assert.equal(gate(drops, done, c).state, "check");
   assert.deepEqual(drops.objectives, []);
-  assert.equal(withSeasonTasks(c).tasks.length, 2);
+  assert.equal(withSeasonTasks(c).tasks.length, 10);
 });
 
 test("published task replaces a placeholder and inherits saved status without overwriting a real entry", () => {
-  const [peace, drops] = withSeasonTasks(base).tasks;
+  const [peace, , , , drops] = withSeasonTasks(base).tasks;
   const api = {
     ...peace,
     id: "real",
@@ -46,7 +50,7 @@ test("published task replaces a placeholder and inherits saved status without ov
     xp: 555,
   };
   const c = withSeasonTasks({ ...base, tasks: [api] });
-  assert.equal(c.tasks.length, 2);
+  assert.equal(c.tasks.length, 10);
   assert.equal(c.tasks.find((t) => t.id === "real")?.xp, 555);
   assert.equal(c.tasks.find((t) => t.id === drops.id)?.req[0].task, "real");
   const key = "pvp-season:" + untarSeason;
@@ -74,4 +78,105 @@ test("the former name of a UN checkpoint depends on the map", () => {
   assert.equal(oldExitName("ground-zero", "UN Roadblock South"), undefined);
   assert.equal(restrictedExits("ground-zero-21"), true);
   assert.equal(restrictedExits("factory"), false);
+});
+
+test("season goals count shared kills and only the remaining supplies for this map", () => {
+  const maps = ["customs", "interchange", "woods", "reserve"].map(
+    (slug) => ({ slug, id: slug }) as Area,
+  );
+  const c = withSeasonTasks({ ...base, maps });
+  const p = fresh(),
+    peace = c.tasks.find((t) => t.id === "untar-peace")!,
+    cable = c.tasks.find((t) => t.id === "untar-cable")!;
+  assert.equal(here(peace, p, "woods")[0].count, 5);
+  assert.equal(here(peace, p, "reserve").length, 0);
+  assert.equal(gate(cable, p, c).state, "locked");
+  const count = (map: string) =>
+    pack([{ task: cable, goals: here(cable, p, map) }], p, map).goods[0][1].n;
+  assert.equal(count("customs"), 2);
+  p.progress["untar-cable/shack"] = 1;
+  assert.equal(count("customs"), 1);
+  assert.equal(count("interchange"), 2);
+  assert.equal(here(cable, p, "woods").length, 0);
+});
+
+test("seasonal cars replace only matching pins, reveal EUR and keep reports out of regular mode", () => {
+  const position = { x: 1, z: 2 },
+    faction = "pmc";
+  const car = { name: "Dorms V-Ex", position, faction };
+  const area = {
+    slug: "customs",
+    exits: [
+      car,
+      {
+        ...car,
+        name: "UN Dorms V-Ex",
+        transferItem: { item: "569668774bdc2da2298b4568", count: 150 },
+      },
+      { ...car, name: "Trailer Park", position: { x: 3, z: 4 } },
+    ],
+  } as Area;
+  const exits = exitDetails(area, base);
+  assert.equal(exits.length, 2);
+  assert.match(exits[0].info, /150 EUR/);
+  assert.match(exits[1].info, /GPS/);
+  const normal = exitDetails(area, { ...base, season: undefined });
+  assert.equal(normal[0].name, "Dorms V-Ex");
+  assert.equal(normal[1].info, "");
+  assert.equal(area.exits.length, 3);
+});
+
+test("Work Smarter only uses the Customs instance of the duplicated exit777 zone", () => {
+  const data = {
+    ...files,
+    tasks: {
+      tasks: [
+        {
+          id: "smart",
+          name: "smart",
+          normalizedName: "work-smarter",
+          map: "sandbox",
+          trader: "vendor",
+          objectives: [
+            {
+              type: "visit",
+              id: "visit",
+              maps: ["sandbox", "other"],
+              zones: ["sandbox", "other"].map((map) => ({
+                map,
+                id: "exit777",
+                position: { x: 1, z: 1 },
+              })),
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const obj = normalize(data, "regular", geometry, story).tasks[0]
+    .objectives[0];
+  assert.deepEqual(obj.maps, ["sandbox"]);
+  assert.deepEqual(
+    obj.points.map((p) => p.map),
+    ["sandbox"],
+  );
+});
+
+test("a unique published kill goal inherits the partial counter and chosen task", () => {
+  const c = { ...base, maps: [{ id: "woods", slug: "woods" } as Area] };
+  const peace = withSeasonTasks(c).tasks.find((t) => t.id === "untar-peace")!;
+  const official = {
+    ...peace,
+    id: "real",
+    announced: undefined,
+    objectives: [{ ...peace.objectives[0], id: "published" }],
+  };
+  const catalog = withSeasonTasks({ ...c, tasks: [official] });
+  const p = mark(fresh(), peace.id, "active");
+  p.progress["untar-peace/scavs"] = 3;
+  p.chosen = [peace.id];
+  const next = seasonProgress(catalog, p);
+  assert.deepEqual(next.chosen, ["real"]);
+  assert.deepEqual(next.progress, { "real/published": 3 });
+  assert.deepEqual(p.progress, { "untar-peace/scavs": 3 });
 });

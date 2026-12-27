@@ -225,6 +225,7 @@ export function normalize(
             name: tr("maps", e.name, e.name, true),
             position: e.position,
             faction: e.faction,
+            transferItem: e.transferItem ?? undefined,
           })),
         locks: list(m.locks)
           .filter((x) => x.position && x.key)
@@ -272,7 +273,16 @@ export function normalize(
           { length: (to - from + 24) % 24 },
           (_, i) => (from + i) % 24,
         );
+        // exit777 is reused by other locations. Work Smarter explicitly
+        // requires the secret exit on Customs.
         const points = list(o.zones)
+          .filter(
+            (z) =>
+              t.normalizedName !== "work-smarter" ||
+              z.id !== "exit777" ||
+              !t.map ||
+              z.map === t.map,
+          )
           .filter((z) => z.position)
           .map((z) => ({ ...z.position, map: z.map }));
         for (const x of list(o.possibleLocations))
@@ -282,6 +292,8 @@ export function normalize(
         const maps = [
           ...new Set([...ids(o.maps), ...points.map((x) => x.map)]),
         ];
+        if (t.normalizedName === "work-smarter" && o.type === "visit" && t.map)
+          maps.splice(0, maps.length, t.map);
         if (!maps.length && t.map && o.type !== "findItem") maps.push(t.map);
         return {
           id: o.id,
@@ -411,6 +423,7 @@ export function normalize(
     items,
     traders,
     updated: Date.now(),
+    exitVersion: 1,
     warnings: [],
     storyDate: story?.generatedAt,
   };
@@ -442,7 +455,14 @@ function validCatalog(c: Catalog, mode: Mode): boolean {
       Number.isFinite(m.min) &&
       Number.isFinite(m.max) &&
       Array.isArray(m.exits) &&
-      m.exits.every((e) => dict(e.position)) &&
+      m.exits.every(
+        (e) =>
+          dict(e.position) &&
+          typeof e.name === "string" &&
+          (e.transferItem == null ||
+            (typeof e.transferItem.item === "string" &&
+              Number.isFinite(e.transferItem.count))),
+      ) &&
       Array.isArray(m.locks) &&
       m.locks.every((l) => dict(l.position)) &&
       (!g ||

@@ -79,6 +79,7 @@ export type Task = {
   location?: string | null;
   seasonal?: boolean;
   announced?: boolean;
+  note?: string;
   previousId?: string;
   id: string;
   name: string;
@@ -154,7 +155,12 @@ export type Area = {
   min: number;
   max: number;
   geometry?: Geometry;
-  exits: { name: string; position: Point; faction: string }[];
+  exits: {
+    name: string;
+    position: Point;
+    faction: string;
+    transferItem?: { item: string; count: number };
+  }[];
   locks: { key: string; position: Point }[];
 };
 export type Catalog = {
@@ -163,6 +169,7 @@ export type Catalog = {
   items: Record<string, Item>;
   traders: Record<string, string>;
   updated: number;
+  exitVersion?: number;
   warnings: string[];
   season?: string;
   seasonName?: string;
@@ -171,7 +178,7 @@ export type Catalog = {
 export type LocationOrder = "default" | "desc" | "asc";
 
 export function taskLocation(t: Task, maps: Area[]): string {
-  if (t.announced) return "場所未確認";
+  if (t.announced && t.location === undefined) return "場所未確認";
   if (t.location === null) return "任意のマップ";
   if (t.location !== undefined)
     return maps.find((m) => m.id === t.location)?.name ?? "場所未確認";
@@ -410,7 +417,7 @@ export function pack(entries: Entry[], p: Profile, map: string) {
           add(t, "鍵", [id]);
     for (const o of goals) {
       for (const ids of o.keys) add(t, "鍵", ids);
-      if (o.need) add(t, "指定品", [], 1, false, o.need);
+      if (o.need) add(t, "指定品", [], 1, o.type === "plantItem", o.need);
       const n = remaining(p, t, o);
       if (["plantItem", "plantQuestItem", "mark", "useItem"].includes(o.type))
         add(t, "持込", o.items, n, true);

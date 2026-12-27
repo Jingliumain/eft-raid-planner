@@ -1422,3 +1422,7 @@ dialog:has(.guide) .between {
     grid-column: 5;
   }
 }
+.exit-name.recent {
+  border-color: var(--gold);
+  color: #ffdaa0;
+}

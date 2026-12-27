@@ -5,11 +5,12 @@ import { floorImage, FloorMaps } from "./FloorMaps";
 import { clusters, floors, locateFloor, spread } from "./floors";
 import { layoutExitLabels } from "./exitLabels";
 import { external } from "./data";
-import { oldExitName, restrictedExits, untarSeason } from "./season";
+import { exitDetails } from "./extracts";
+import { restrictedExits, untarSeason } from "./season";
 import { type Entry, type Area, type Catalog, type Point } from "./model";
 import { ExternalLink, LocateFixed, Layers, ArrowUpRight } from "lucide-react";
 
-type Exit = Area["exits"][number];
+type Exit = ReturnType<typeof exitDetails>[number];
 type Pin = Point & {
   title: string;
   goal: string;
@@ -164,7 +165,7 @@ export function MapView({
   const { normal, scav } = useMemo(() => {
     const normal: Exit[] = [],
       scav: Exit[] = [];
-    for (const e of area.exits) {
+    for (const e of exitDetails(area, c)) {
       const p = e.position;
       if (
         !Number.isFinite(p.x) ||
@@ -186,7 +187,7 @@ export function MapView({
     }
     const byName = (a: Exit, b: Exit) => a.name.localeCompare(b.name, "en");
     return { normal: normal.sort(byName), scav: scav.sort(byName) };
-  }, [area, g, bounds, xy, levels]);
+  }, [area, c, g, bounds, xy, levels]);
   const showScav = season && scavMap === area.id && scav.length > 0;
   const candidates = showScav ? scav : normal;
   function fitView(map: L.Map) {
@@ -368,7 +369,7 @@ export function MapView({
       body.textContent = value;
       if (exit) {
         const label = document.createElement("span");
-        label.className = "exit-name";
+        label.className = "exit-name" + (exit.recent ? " recent" : "");
         label.textContent = title;
         body.append(label);
       }
@@ -422,7 +423,6 @@ export function MapView({
     }
     if (exits)
       for (const e of candidates) {
-        const previous = oldExitName(area.slug, e.name);
         const faction =
           e.faction === "pmc"
             ? "PMC"
@@ -437,7 +437,9 @@ export function MapView({
           e.name,
           "",
           28,
-          "脱出候補 · " + faction + (previous ? "　旧名 " + previous : ""),
+          [e.recent ? "追加候補" : "脱出候補", faction, e.info]
+            .filter(Boolean)
+            .join(" · "),
           undefined,
           e,
         );
@@ -665,7 +667,7 @@ export function MapView({
                 適用時にPMCが使える追加の1か所は、レイド内で確認してください。
               </>
             ) : (
-              "今季は一部の出口にUNTARとの敵対・時間・ソロ・スキル・装備の条件があります。車両の支払いはユーロです。"
+              "今季の条件はピンか下の脱出地点一覧で確認できます。時間・スキルなどは報告を含みます。レイド内の表示を優先してください。"
             )}
           </p>
         )}
@@ -777,7 +779,9 @@ export function MapView({
                 件
               </summary>
               <p className="hint">
-                名前を押すと地図で位置を確認できます。今回使える出口と条件はゲーム内で確認してください。
+                名前を押すと位置を確認できます。金枠は今回の追加候補です。
+                {season && "条件にはプレイヤー報告を含みます。"}
+                利用可否はレイド内の表示を優先してください。
               </p>
               <div>
                 {candidates.map((e, i) => (
@@ -791,9 +795,8 @@ export function MapView({
                     <ArrowUpRight size={17} />
                     <span>
                       {e.name}
-                      {oldExitName(area.slug, e.name) && (
-                        <small>旧名 {oldExitName(area.slug, e.name)}</small>
-                      )}
+                      {e.recent && <b className="gold">　追加</b>}
+                      {e.info && <small>{e.info}</small>}
                     </span>
                   </button>
                 ))}

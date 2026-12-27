@@ -219,7 +219,8 @@ function App() {
           force ||
           Date.now() - old.updated > 86400000 ||
           (navigator.onLine &&
-            ((mode === "pvp-season" && !old.seasonName) ||
+            (!old.exitVersion ||
+              (mode === "pvp-season" && !old.seasonName) ||
               old.tasks.some((t) => !t.story && t.location === undefined)))
         ) {
           const next = await fetchCatalog(mode, old);
@@ -656,7 +657,7 @@ function Home() {
   const reports = active.filter(
     (t) =>
       !t.story &&
-      !t.announced &&
+      (!t.announced || t.objectives.length > 0) &&
       visibleGoals(t, p).every((o) => o.optional || o.type.startsWith("give")),
   );
   return (
@@ -1150,7 +1151,17 @@ function Tasks({
         )}
         <small>{filtered.length} 件</small>
       </div>
-      {filter === "seasonal" && <WinterInfo />}
+      {filter === "seasonal" && (
+        <>
+          <p className="hint">
+            「先行登録」は配信前の暫定情報です。詳細で目標と出撃プランへの対応状況を確認できます。
+          </p>
+          <details>
+            <summary>WINTER DROPS 2027 の解放条件</summary>
+            <WinterInfo />
+          </details>
+        </>
+      )}
       {hidden > 0 && (q.trim() || !filtered.length) ? (
         <div className="hidden-matches row wrap" role="status">
           <span>
@@ -1305,7 +1316,9 @@ function Detail({ task: t }: { task: Task }) {
         <span className={"pill " + state}>{labels[state]}</span>
         <small>
           {c.traders[t.trader] || "ストーリー"}　
-          {t.announced ? "先行登録" : num(t.xp) + " XP"}
+          {t.announced
+            ? "先行登録" + (t.xp ? " · 約 " + num(t.xp) + " XP" : "")
+            : num(t.xp) + " XP"}
         </small>
         <select
           aria-label="進捗"
@@ -1352,16 +1365,23 @@ function Detail({ task: t }: { task: Task }) {
           前提 {pre.length} 件を確認して完了
         </button>
       )}
-      {t.announced ? (
+      {t.announced && (
         <>
-          <WinterInfo />
-          <p className="hint">
-            目標・報酬はデータ未配信です。進捗は手動で記録できます。出撃プランにはまだ反映されません。
-          </p>
+          {(t.id === "untar-peace" || t.id === "untar-elements") && (
+            <WinterInfo />
+          )}
+          <div className="winter-info">
+            <b>攻略情報をもとに先行登録</b>
+            <p>{t.note}</p>
+            <small>
+              {t.objectives.length
+                ? "進行中にすると出撃プランに反映されます。目標の座標は未配信です。"
+                : "目標未確定のため手動記録のみです。"}
+            </small>
+          </div>
         </>
-      ) : (
-        <h3>目標</h3>
       )}
+      {(!t.announced || !!t.objectives.length) && <h3>目標</h3>}
       {t.objectives
         .filter(
           (o) => !t.story || reveal || cur.includes(o) || !remaining(p, t, o),
@@ -2087,30 +2107,32 @@ function Settings() {
         </div>
         <h3>トレーダー</h3>
         <div className="traders">
-          {Object.entries(c.traders).map(([id, name]) => (
-            <div key={id} className="row">
-              <b className="grow">{name}</b>
-              {(["ll", "rep"] as const).map((k) => (
-                <label key={k}>
-                  {k === "ll" ? "LL" : "信頼度"}{" "}
-                  <input
-                    type="number"
-                    min={k === "ll" ? 1 : undefined}
-                    max={k === "ll" ? 4 : undefined}
-                    step={k === "ll" ? 1 : 0.01}
-                    placeholder="—"
-                    value={p[k][id] ?? ""}
-                    onChange={(e) => {
-                      const next = { ...p[k] };
-                      if (e.target.value === "") delete next[id];
-                      else next[id] = +e.target.value;
-                      set({ [k]: next });
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-          ))}
+          {Object.entries(c.traders)
+            .filter(([id]) => id !== "unconfirmed")
+            .map(([id, name]) => (
+              <div key={id} className="row">
+                <b className="grow">{name}</b>
+                {(["ll", "rep"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "ll" ? "LL" : "信頼度"}{" "}
+                    <input
+                      type="number"
+                      min={k === "ll" ? 1 : undefined}
+                      max={k === "ll" ? 4 : undefined}
+                      step={k === "ll" ? 1 : 0.01}
+                      placeholder="—"
+                      value={p[k][id] ?? ""}
+                      onChange={(e) => {
+                        const next = { ...p[k] };
+                        if (e.target.value === "") delete next[id];
+                        else next[id] = +e.target.value;
+                        set({ [k]: next });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            ))}
         </div>
       </div>
       <div className="panel" id="backup-panel">
@@ -2165,7 +2187,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.7" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.8" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
