@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { response } from "./fixtures";
@@ -127,6 +127,42 @@ try {
     await button("全階").click();
     await page.locator(".pin-floor").first().waitFor();
   }
+  // Copy a regular save into this season without disturbing the original.
+  await nav("設定");
+  const download = async (name: string) => {
+    const event = page.waitForEvent("download");
+    await button(name).click();
+    return JSON.parse(readFileSync(await (await event).path(), "utf8"));
+  };
+  const original = await download("JSONで保存");
+  await button("シーズン PvP のコピー画面へ").click();
+  const copy = button("通常 PvP からコピー");
+  await copy.waitFor({ timeout: live ? 110000 : 25000 });
+  await fit();
+  page.once("dialog", (d) => void d.dismiss());
+  await copy.click();
+  assert.equal(await copy.isEnabled(), true);
+  page.once("dialog", (d) => void d.accept());
+  await copy.click();
+  await page.getByText(/コピーしました。.*1 件追加/).waitFor();
+  assert(await copy.isDisabled());
+  await fit();
+  assert.deepEqual(await download("取り込み前のJSONを保存"), original);
+  const saved = await download("JSONで保存");
+  const seasonKey = Object.keys(saved.profiles).find((k) =>
+    k.startsWith("pvp-season:"),
+  );
+  assert(seasonKey);
+  assert.deepEqual(
+    saved.profiles[seasonKey].status,
+    original.profiles.regular.status,
+  );
+  assert.deepEqual(saved.profiles.regular, original.profiles.regular);
+  await page.reload();
+  await page.locator(".entry").filter({ hasText: "Shooting Cans" }).waitFor();
+  assert.equal(await page.getByLabel("モード").inputValue(), "pvp-season");
+  await page.getByLabel("モード").selectOption("regular");
+  await page.locator(".entry").filter({ hasText: "Shooting Cans" }).waitFor();
   // A fresh window must work without a previous tab or HTTP cache.
   await page.close();
   if (!live) await context.unrouteAll();
@@ -186,7 +222,7 @@ try {
   console.log(
     "PWA OK",
     base,
-    "installable, offline startup, map, guide, profile round trip",
+    "installable, offline startup, map, guide, season copy, profile round trip",
   );
 } catch (e) {
   console.log(

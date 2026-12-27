@@ -3,6 +3,7 @@ import {
   modes,
   ranks,
   mark,
+  uid,
   type Profile,
   type Mode,
   type Catalog,
@@ -99,6 +100,71 @@ export function preview(current: Archive, next: Archive) {
     ...lines,
     "現在の進捗は前回分として端末に退避します。",
   ].join("\n");
+}
+
+// Copy only IDs present in this season. A task's state, completion time and
+// counters travel together so we never mix two different runs of a quest.
+export function seasonCopy(c: Catalog, source: Profile, target: Profile) {
+  if (!c.season) throw Error("シーズンが未確認です");
+  const next = structuredClone(target);
+  const ids = (p: Profile) =>
+    new Set([
+      ...Object.keys(p.status),
+      ...Object.keys(p.progress).map((k) => k.split("/")[0]),
+    ]);
+  const recorded = ids(target);
+  const tasks = new Map(c.tasks.map((t) => [t.id, t]));
+  let copied = 0,
+    kept = 0,
+    missing = 0;
+  for (const id of ids(source)) {
+    const task = tasks.get(id);
+    if (!task) {
+      missing++;
+      continue;
+    }
+    if (recorded.has(id)) {
+      kept++;
+      continue;
+    }
+    const state = source.status[id];
+    if (state) next.status[id] = state;
+    if (state === "complete" && source.completedAt[id] !== undefined)
+      next.completedAt[id] = source.completedAt[id];
+    let hasProgress = false;
+    for (const goal of task.objectives) {
+      const key = uid(task, goal);
+      if (source.progress[key] === undefined) continue;
+      next.progress[key] = Math.min(goal.count, source.progress[key]);
+      hasProgress = true;
+    }
+    if (state || hasProgress) copied++;
+    else missing++;
+  }
+  if (
+    !target.setup &&
+    !recorded.size &&
+    target.level === 1 &&
+    target.faction === "USEC"
+  )
+    next.faction = source.faction;
+  if (target.level === 1) next.level = source.level;
+  if (!target.prestige) next.prestige = source.prestige;
+  for (const k of ["ll", "rep"] as const)
+    for (const id of Object.keys(c.traders))
+      if (source[k][id] !== undefined) next[k][id] ??= source[k][id];
+  for (const id of source.keys)
+    if (c.items[id]?.key && !next.keys.includes(id)) next.keys.push(id);
+  const changed =
+    copied > 0 ||
+    next.level !== target.level ||
+    next.faction !== target.faction ||
+    next.prestige !== target.prestige ||
+    next.keys.length !== target.keys.length ||
+    Object.keys(next.ll).length !== Object.keys(target.ll).length ||
+    Object.keys(next.rep).length !== Object.keys(target.rep).length;
+  if (changed) next.setup ||= source.setup;
+  return { profile: next, copied, kept, missing, changed };
 }
 
 export function trackerProfile(

@@ -5,7 +5,7 @@ import { here, pack, type Area } from "../src/model";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, gate, mark, type Catalog } from "../src/model";
-import { readBackup } from "../src/backup";
+import { readBackup, seasonCopy } from "../src/backup";
 import {
   withSeasonTasks,
   seasonProgress,
@@ -201,4 +201,77 @@ test("Rerouting has two Woods raid goals and a separate handover after Lay the C
   );
   assert.equal(here(t, fresh(), "customs").length, 0);
   assert.equal(t.objectives.find((o) => o.type === "giveQuestItem")?.count, 1);
+});
+
+test("normal PvP copies only matching tasks, counters, profile data and keys, once", () => {
+  const c = {
+    ...normalize(files, "pvp-season", geometry, story),
+    season: "example",
+  };
+  const source = {
+    ...mark(mark(fresh(), "sample0", "complete", 123), "missing", "failed"),
+    setup: true,
+    level: 22,
+    prestige: 1,
+    faction: "BEAR" as const,
+    progress: {
+      "sample0/obj0": 2,
+      "sample0/deleted": 1,
+      "story-test/step": 0,
+      "missing/other": 1,
+    },
+    keys: ["room", "deleted"],
+    ll: { vendor: 2 },
+    rep: { vendor: 0.12 },
+    chosen: ["missing"],
+    packed: ["old"],
+  };
+  const original = structuredClone(source);
+  const empty = fresh();
+  const copy = seasonCopy(c, source, empty);
+  assert.deepEqual(
+    [copy.copied, copy.missing, copy.kept, copy.changed],
+    [2, 1, 0, true],
+  );
+  assert.deepEqual(copy.profile, {
+    ...mark(fresh(), "sample0", "complete", 123),
+    setup: true,
+    level: 22,
+    prestige: 1,
+    faction: "BEAR",
+    progress: { "sample0/obj0": 1, "story-test/step": 0 },
+    keys: ["room"],
+    ll: { vendor: 2 },
+    rep: { vendor: 0.12 },
+  });
+  assert.equal(seasonCopy(c, source, copy.profile).changed, false);
+  assert.deepEqual(source, original);
+  assert.deepEqual(empty, fresh());
+  assert.throws(() => seasonCopy({ ...c, season: undefined }, source, empty));
+});
+
+test("existing season quests, chapter progress, traders and character take precedence", () => {
+  const c = {
+    ...normalize(files, "pvp-season", geometry, story),
+    season: "example",
+  };
+  const source = {
+    ...mark(mark(fresh(), "sample0", "complete"), "sample1", "active"),
+    level: 25,
+    rep: { vendor: 1 },
+    progress: { "sample0/obj0": 1, "story-test/step": 1 },
+  };
+  const target = {
+    ...mark(mark(fresh(), "sample0", "active"), "untar-peace", "complete", 42),
+    level: 18,
+    faction: "BEAR" as const,
+    rep: { vendor: 0 },
+    progress: { "story-test/step": 0 },
+  };
+  const before = structuredClone(target);
+  const copy = seasonCopy(c, source, target);
+  assert.equal(copy.kept, 2);
+  assert.equal(copy.copied, 1);
+  assert.deepEqual(copy.profile, mark(before, "sample1", "active"));
+  assert.deepEqual(target, before);
 });

@@ -72,7 +72,13 @@ import {
   type Archive,
 } from "./data";
 import { MapView } from "./Map";
-import { saveQueue, trackerProfile, exportFile, preview } from "./backup";
+import {
+  seasonCopy,
+  saveQueue,
+  trackerProfile,
+  exportFile,
+  preview,
+} from "./backup";
 import { web, useWebApp, WebSettings, WebStatus } from "./web";
 import { seasonProgress, withSeasonTasks, winterNews } from "./season";
 import "./style.css";
@@ -261,11 +267,11 @@ function App() {
     [catalog, p],
   );
   const refresh = () => setNonce((n) => n + 1);
-  function switchMode(m: Mode) {
+  function switchMode(m: Mode, destination: Page = "次の出撃") {
     if (m === mode) return;
     setCatalog(undefined);
     changeMode(m);
-    go("次の出撃");
+    go(destination);
     openTask("");
     inspect("");
     setWeapon("");
@@ -329,6 +335,32 @@ function App() {
   }
   function backup() {
     exportFile(withProfile(p));
+  }
+  async function copyRegular(profile: Profile) {
+    if (
+      mode !== "pvp-season" ||
+      !c.season ||
+      !archive?.profiles.regular ||
+      busy
+    )
+      throw Error("シーズンと通常 PvP の記録を確認してください。");
+    setImporting(true);
+    try {
+      const saved = await get("profiles");
+      if (
+        !saved ||
+        JSON.stringify(readBackup(saved)) !== JSON.stringify(archive)
+      )
+        throw Error(
+          "保存内容が変わりました。ほかのタブを閉じて再読み込みしてください。",
+        );
+      const next = withProfile(reconcile(c, p, profile));
+      await queueSave(next, archive);
+      setArchive(next);
+      setSaveError("");
+    } finally {
+      setImporting(false);
+    }
   }
   async function importProgress(file: File) {
     setImporting(true);
@@ -508,6 +540,20 @@ function App() {
           ) : (
             <>
               {" "}
+              {mode === "regular" && archive.profiles.regular && (
+                <div className="panel">
+                  <h2>シーズンの進捗を通常 PvP に記録した場合</h2>
+                  <button onClick={() => switchMode("pvp-season", "設定")}>
+                    シーズン PvP のコピー画面へ <ArrowRight size={16} />
+                  </button>
+                </div>
+              )}
+              {mode === "pvp-season" && (
+                <SeasonCopy
+                  source={archive.profiles.regular}
+                  copy={copyRegular}
+                />
+              )}
               {web && <WebSettings app={app} />}
               <Settings />
             </>
@@ -2064,6 +2110,71 @@ function Faction() {
     </select>
   );
 }
+function SeasonCopy({
+  source,
+  copy,
+}: {
+  source?: Profile;
+  copy: (profile: Profile) => Promise<void>;
+}) {
+  const { p, c, busy } = useStore();
+  const [message, notify] = useState("");
+  if (!source)
+    return (
+      <div className="panel">
+        <h2>通常 PvP からの引き継ぎ</h2>
+        <p>
+          このブラウザまたはアプリには通常 PvP
+          の記録がありません。記録した環境で開いてください。
+        </p>
+      </div>
+    );
+  const { profile, copied, kept, missing, changed } = seasonCopy(c, source, p);
+  const counts = `追加 ${copied}件　記録済み ${kept}件　対象外 ${missing}件`;
+  const player = `コピー後　Lv.${profile.level} / ${profile.faction} / Prestige ${profile.prestige} / 所持鍵 ${profile.keys.length}個`;
+  async function run() {
+    if (
+      !confirm(
+        [
+          `通常 PvP から今季（${c.seasonName || c.season}）にコピーしますか？`,
+          counts,
+          player,
+          "元の記録と今季の記録済みタスクは残ります。直前の全モードを端末に退避します（前回の退避分は置き換わります）。",
+        ].join("\n"),
+      )
+    )
+      return;
+    try {
+      await copy(profile);
+      notify(`コピーしました。タスク・ストーリーを ${copied} 件追加しました。`);
+    } catch (e) {
+      notify("コピーできませんでした。進捗は変更していません。 " + String(e));
+    }
+  }
+  return (
+    <div className="panel">
+      <h2>通常 PvP からの引き継ぎ　{c.seasonName}</h2>
+      <p>
+        共通のタスクとストーリーの進捗をコピーします。今季に記録済みのタスクはそのまま残し、プレイヤー情報・トレーダーの未設定分と所持鍵も引き継ぎます。通常
+        PvP は変わりません。
+      </p>
+      <p>{counts}</p>
+      <p>{player}</p>
+      <button className="primary" disabled={busy || !changed} onClick={run}>
+        通常 PvP からコピー
+      </button>
+      <p role="status">
+        {message ||
+          (busy
+            ? "シーズンを確認中…"
+            : !changed
+              ? "新たにコピーできる記録はありません。"
+              : "")}
+      </p>
+    </div>
+  );
+}
+
 function Settings() {
   const { p, c, mode, set, importProgress, backup, refresh, busy } = useStore();
   const [message, notify] = useState("");
@@ -2192,7 +2303,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.9" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.10" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>
