@@ -46,7 +46,7 @@ Get-FileHash .\EFT-Raid-Planner-x64-setup.exe -Algorithm SHA256
 2. 「タスク」で完了済みと進行中を登録します。Web版では「場所」を押すとマップ名の降順、もう一度押すと昇順になります。隣の「×」で標準順に戻ります。複数選択で一括登録でき、確定した前提の候補も確認できます。受注可能表示は推定です。会話や特殊条件はゲーム内で確認し、詳細から手動修正できます。
 3. 「ストーリー」で進行中の章を選びます。次の未完了の主要目標が対象になります。分岐や順序が違う場合は全目標を開いて調整してください。
 4. 「次の出撃」で優先順と対象を選んで、マップごとの候補から今回のタスクにチェックを入れます。「アイテム・鍵」で登録した所持鍵も絞り込みに使えます。
-5. 「出撃プラン」で持ち物と条件を確認します。指定武器から対応弾を比較できます。「マップ」の線は直線距離による参考順です。Web版では「5件」などの件数を押すと拡大し、複数階が含まれると階別図が開きます。右上の「階別図」で中央の枠内を比較でき、小地図や階ボタンで表示を切り替えられます。「全階」でピンを押すと推定階に切り替わり、地図下の目標を押すとその地点を拡大します。階不明のピンは全階で表示されます。緑の出口マークの名前は「脱出地点名」で表示を切り替えます。地図下の「脱出地点一覧」から選ぶと、その出口を拡大します。危険地帯や通行可否、実際の脱出条件は判定しません。
+5. 「出撃プラン」で持ち物と条件を確認します。指定武器から対応弾を比較できます。「マップ」の線は直線距離による参考順です。縮小時も各地点の番号を表示します。地図下はタスクごとにまとまり、同じ目標に候補が複数ある場合は番号から個別に拡大できます。対応ブラウザでは右上の全画面ボタンも使えます。右上の「階別図」で中央の枠内を比較でき、小地図や階ボタンで表示を切り替えられます。「全階」でピンを押すと推定階に切り替わり、地図下の目標を押すとその地点を拡大します。階不明のピンは全階で表示されます。緑の出口マークの名前は「脱出地点名」で表示を切り替えます。地図下の「脱出地点一覧」から選ぶと、その出口を拡大します。危険地帯や通行可否、実際の脱出条件は判定しません。
 6. 帰還後は「レイド結果を記録」でゲーム内に残った進捗だけを登録します。死亡・ランスルー時の回収や脱出、特殊な失敗条件は詳細で手動調整してください。トレーダーへの報告後にタスクを完了にします。
 
 ## データと制約
@@ -80,7 +80,7 @@ PWA のプレビューは表示された URL の `/eft-raid-planner/` を開き�
 
 このリポジトリの自作コードは MIT ライセンスです。ゲームの商標、外部データ、画像は各権利者に帰属します。外部素材を利用する本アプリは無料・非商用です。
 
-- シーズン2の先行情報は[公式告知](https://store.steampowered.com/news/app/3932890/view/759583093144161401)、[おーやさんの脱出地点まとめ](https://x.com/You_meany/status/2137020707322405008)、Output Lag の[脱出条件](https://outputlag.com/guides/tarkov-season-2-extracts-gps/)と[タスク攻略](https://outputlag.com/guides/tarkov-untar-control-tasks/)を参照。金枠は12月27日の配信で追加された候補です。利用条件や必要額はレイド内の表示を優先してください。
+- シーズン2の先行情報は[公式告知](https://store.steampowered.com/news/app/3932890/view/759583093144161401)、[おーやさんの脱出地点まとめ](https://x.com/You_meany/status/2137020707322405008)、Output Lag の[脱出条件](https://outputlag.com/guides/tarkov-season-2-extracts-gps/)と[タスク攻略](https://outputlag.com/guides/tarkov-untar-control-tasks/)、[VGTimesのRerouting攻略](https://vgtimes.ru/guides/178832-untar-v-escape-from-tarkov-pravila-mirotvorcev-raciya-i-kvesty.html)を参照。金枠は12月27日の配信で追加された候補です。利用条件や必要額はレイド内の表示を優先してください。
 - [tarkov.dev](https://tarkov.dev/api) のタスク、アイテム、トレーダー、マップ情報と [地図の座標設定](https://github.com/the-hideout/tarkov-dev/blob/main/src/data/maps.json)
 - [Shebuka ほかによるSVG地図](https://github.com/the-hideout/tarkov-dev-svg-maps) は [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。表示時に階層を切り替え、位置情報を重ねます。配布元の利用条件に従ってください。
 - [szepiz/tarkov-quest-data](https://github.com/szepiz/tarkov-quest-data/blob/main/LICENSE.md) の地図用座標とストーリー情報（章データは TarkovTracker の tarkov-data-overlay 由来）

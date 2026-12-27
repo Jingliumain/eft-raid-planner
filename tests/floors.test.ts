@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clusters, floors, locateFloor, spread } from "../src/floors";
+import { floors, locateFloor, spread } from "../src/floors";
 import type { Geometry } from "../src/model";
 const g: Geometry = {
   svgPath: "example.svg",
@@ -122,32 +122,18 @@ test("separate coincident markers in screen pixels without moving distant marker
       assert(Math.hypot(q.x - p.x, q.y - p.y) >= 42);
 });
 
-test("group nearby goals at their centre and restore all indices when zoomed in", () => {
+test("numbers and floor badges stay separate, including coincident targets", () => {
   const points = [
-    { x: 10, y: 16 },
-    { x: 76, y: 100 },
-    { x: 10, y: 20 },
-    { x: 76, y: 100 },
+    { x: 0, y: 0 },
+    { x: 0, y: 1 },
+    { x: 0, y: 1 },
+    { x: 0, y: 0 },
   ];
-  const bins = clusters(points, 38);
-  assert.deepEqual(
-    bins.map((b) => [b.x, b.y]),
-    [
-      [10, 18],
-      [76, 100],
-    ],
-  );
-  assert.deepEqual(
-    bins.map((b) => b.indices.sort()),
-    [
-      [0, 2],
-      [1, 3],
-    ],
-  );
-  assert.deepEqual(
-    clusters(points, 0).map((b) => b.indices),
-    [[0], [1], [2], [3]],
-  );
+  const pins = spread(points, 31, [], 16);
+  assert.equal(pins.length, points.length);
+  for (const [i, p] of pins.entries())
+    for (const q of pins.slice(i + 1))
+      assert(Math.abs(p.x - q.x) >= 31 || Math.abs(p.y - q.y) >= 47);
   const pair = spread(
     [
       { x: 0, y: 0 },

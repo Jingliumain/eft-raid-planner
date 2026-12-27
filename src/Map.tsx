@@ -2,18 +2,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { floorImage, FloorMaps } from "./FloorMaps";
-import { clusters, floors, locateFloor, spread } from "./floors";
+import { floors, locateFloor, spread } from "./floors";
 import { layoutExitLabels } from "./exitLabels";
 import { external } from "./data";
 import { exitDetails } from "./extracts";
 import { restrictedExits, untarSeason } from "./season";
 import { type Entry, type Area, type Catalog, type Point } from "./model";
-import { ExternalLink, LocateFixed, Layers, ArrowUpRight } from "lucide-react";
+import {
+  ExternalLink,
+  LocateFixed,
+  Layers,
+  ArrowUpRight,
+  Maximize,
+  Minimize,
+} from "lucide-react";
 
 type Exit = ReturnType<typeof exitDetails>[number];
 type Pin = Point & {
   title: string;
   goal: string;
+  goalId: string;
   index: number;
   level?: string;
 };
@@ -79,11 +87,13 @@ export function MapView({
   area,
   entries,
   c,
+  controls,
   compact = false,
 }: {
   area: Area;
   entries: Entry[];
   c: Catalog;
+  controls?: React.ReactNode;
   compact?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null),
@@ -95,6 +105,8 @@ export function MapView({
     [names, setNames] = useState(true),
     [route, setRoute] = useState(true),
     [msg, setMsg] = useState("");
+  const atlas = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
   const [compare, setCompare] = useState(false);
   const [frame, setFrame] = useState<L.LatLngBounds>();
   const g = area.geometry;
@@ -112,15 +124,21 @@ export function MapView({
           if (
             !points.some(
               (a) =>
-                a.title === task.name &&
-                a.goal === o.text &&
-                a.level === level &&
-                (a.y === p.y ||
-                  Math.abs((a.y ?? Infinity) - (p.y ?? Infinity)) < 0.5) &&
-                Math.hypot(p.x - a.x, p.z - a.z) < 0.5,
+                a.index === index &&
+                a.goalId === o.id &&
+                a.x === p.x &&
+                a.z === p.z &&
+                a.y === p.y,
             )
           )
-            points.push({ ...p, title: task.name, goal: o.text, index, level });
+            points.push({
+              ...p,
+              title: task.name,
+              goal: o.text,
+              goalId: o.id,
+              index,
+              level,
+            });
         }
       }),
     );
@@ -212,7 +230,7 @@ export function MapView({
       crs: L.CRS.Simple,
       minZoom: -5,
       maxZoom: 6,
-      zoomSnap: 0.25,
+      zoomSnap: 0.05,
       zoomControl: !compact,
       attributionControl: false,
       scrollWheelZoom: !compact,
@@ -238,15 +256,30 @@ export function MapView({
     map.on("moveend", () => {
       if (activeTip) placeTip(map, activeTip);
     });
-    const fit = () => fitView(map);
+    let overviewZoom: number;
+    const fit = () => {
+      fitView(map);
+      overviewZoom = map.getZoom();
+    };
+    const fullscreenChanged = () =>
+      setFull(document.fullscreenElement === atlas.current);
+    document.addEventListener("fullscreenchange", fullscreenChanged);
     reset.current = fit;
     fit();
     const ro = new ResizeObserver(() => {
+      const refit =
+        map.getZoom() === overviewZoom &&
+        !popup &&
+        !map
+          .getSize()
+          .equals(L.point(ref.current!.clientWidth, ref.current!.clientHeight));
       map.invalidateSize({ animate: false });
+      if (refit) fit();
       popup?.update();
     });
     ro.observe(ref.current);
     return () => {
+      document.removeEventListener("fullscreenchange", fullscreenChanged);
       ro.disconnect();
       map.remove();
       mapRef.current = null;
@@ -326,7 +359,6 @@ export function MapView({
     const map = mapRef.current!;
     const pins = L.layerGroup().addTo(map);
     const lines = L.layerGroup().addTo(map);
-    const groups = L.layerGroup().addTo(map);
     const markers: {
       marker: L.Marker;
       location: L.LatLng;
@@ -380,7 +412,7 @@ export function MapView({
         body.append(badge);
       }
       const icon = L.divIcon({
-        className: exit ? "pin exit-pin" : "pin",
+        className: exit ? "pin exit-pin" : number ? "pin goal-pin" : "pin",
         html: body,
         iconSize: [size, size],
       });
@@ -473,7 +505,6 @@ export function MapView({
     const draw = (id: string, focus?: number) => {
       selected = id;
       lines.clearLayers();
-      groups.clearLayers();
       const goals = markers.filter(({ marker, level, number }) => {
         const visible = !id || !level || level === id;
         if (!visible && pins.hasLayer(marker)) pins.removeLayer(marker);
@@ -481,72 +512,24 @@ export function MapView({
         return visible && number !== undefined;
       });
       const anchors = goals.map((m) => map.latLngToLayerPoint(m.location));
-      const overview = map.getZoom() < 2;
-      const bins = clusters(anchors, overview ? 38 : 0);
       const occupied = Array.from(exitPins.current.values())
         .filter((marker) => pins.hasLayer(marker))
         .map((marker) => map.latLngToLayerPoint(marker.getLatLng()));
       const positions = spread(
-        bins,
-        overview ? 36 : compact || id ? 29 : 37,
+        anchors,
+        31,
         occupied,
+        showFloors && !id ? 16 : 0,
       );
-      if (route && bins.length > 1)
+      if (route && goals.length > 1)
         L.polyline(
-          bins.map((b) => map.layerPointToLatLng([b.x, b.y])),
+          goals.map((m) => m.location),
           { color: "#ffe9be", weight: 2, dashArray: "5 6", interactive: false },
         ).addTo(lines);
-      bins.forEach((bin, i) => {
+      goals.forEach(({ marker, location, color, number }, i) => {
         const point = positions[i];
-        const members = bin.indices.map((j) => goals[j]);
-        if (members.length > 1) {
-          for (const m of members) pins.removeLayer(m.marker);
-          const center = map.layerPointToLatLng([bin.x, bin.y]);
-          const label = document.createElement("b");
-          label.textContent = members.length + "件";
-          const colors = [...new Set(members.map((m) => m.color))];
-          label.style.background = colors.length === 1 ? colors[0] : "#f5efe3";
-          const icon = L.divIcon({
-            className: "goal-group",
-            html: label,
-            iconSize: [38, 34],
-          });
-          const group = L.marker(map.layerPointToLatLng([point.x, point.y]), {
-            icon,
-            zIndexOffset: 3200,
-          }).addTo(groups);
-          group
-            .getElement()
-            ?.setAttribute("aria-label", "目標" + members.length + "件を拡大");
-          group.on("click", () => {
-            map.closePopup();
-            const radius = Math.max(
-              ...members.map((m) => map.distance(m.location, center)),
-            );
-            // Leave room for the comparison panel and the bottom controls.
-            const size = map.getSize();
-            const available = Math.min(size.x * 0.7, size.y * 0.55);
-            const zoom =
-              Math.floor(4 * Math.log2(available / (2 * radius))) / 4;
-            map.setView(
-              center,
-              Math.max(
-                map.getZoom() + 0.5,
-                Math.min(zoom, radius > 16 ? 2.25 : 3),
-              ),
-              { animate: false },
-            );
-            if (
-              showFloors &&
-              new Set(members.map((m) => m.level).filter(Boolean)).size > 1
-            )
-              setCompare(true);
-          });
-          return;
-        }
-        const { marker, location, color, number } = members[0];
         if (!pins.hasLayer(marker)) pins.addLayer(marker);
-        const moved = point !== bin;
+        const moved = point !== anchors[i];
         const pos = moved
           ? map.layerPointToLatLng([point.x, point.y])
           : location;
@@ -586,7 +569,6 @@ export function MapView({
       exitPins.current.clear();
       map.off("resize", resized);
       map.off("zoomend", reposition);
-      groups.remove();
       lines.remove();
       pins.remove();
       filterPins.current = () => {};
@@ -621,7 +603,8 @@ export function MapView({
   return (
     <div className={"mapwrap " + (compact ? "small" : "")}>
       {!compact && (
-        <div className="row wrap">
+        <div className="row wrap map-tools">
+          {controls}
           {(
             [
               [exits, setExits, "脱出候補"],
@@ -671,7 +654,7 @@ export function MapView({
             )}
           </p>
         )}
-      <div className="atlas">
+      <div className="atlas" ref={atlas}>
         <div
           className="surface"
           data-names={(names && exits) || undefined}
@@ -687,6 +670,23 @@ export function MapView({
           >
             <LocateFixed size={16} />
           </button>
+          {!compact && document.fullscreenEnabled && (
+            <button
+              className="map-expand"
+              aria-label={full ? "全画面を終了" : "地図を全画面表示"}
+              title={full ? "全画面を終了（Esc）" : "地図を全画面表示"}
+              onClick={() => {
+                const change = full
+                  ? document.exitFullscreen()
+                  : atlas.current?.requestFullscreen();
+                void change?.catch(() =>
+                  setMsg("全画面表示を切り替えられませんでした"),
+                );
+              }}
+            >
+              {full ? <Minimize size={16} /> : <Maximize size={16} />}
+            </button>
+          )}
           {showFloors && (
             <button
               className="compare-toggle"
@@ -810,37 +810,65 @@ export function MapView({
                 <br />
               </>
             )}
-            「○件」を押すと目標を拡大します。番号は巡回の参考順、実線の先の点が本来の位置です。
+            番号は巡回の参考順です。重なる番号はずらして表示し、実線の先の点が本来の位置です。下の番号を押すとその地点を拡大します。
           </p>
-          {data.map((a, i) => (
-            <button
-              className="goal-link"
-              key={i}
-              onClick={() => focusPoint(a, i + 1)}
-            >
-              <b style={{ background: colors[a.index % colors.length] }}>
-                {i + 1}
-              </b>
-              {showFloors && (
-                <span className="floor-tag">
-                  {levels.find((f) => f.id === a.level)?.label || "階不明"}
-                </span>
-              )}
-              <span>
-                {a.title} · {a.goal}
-              </span>
-              <LocateFixed size={16} />
-            </button>
-          ))}
-          {entries.flatMap((e) =>
-            e.goals
-              .filter((o) => !o.points.some((p) => p.map === area.id))
-              .map((o) => (
-                <div className="line muted" key={e.task.id + o.id}>
-                  地点指定なし / 不明　{e.task.name} · {o.text}
-                </div>
-              )),
-          )}
+          <div className="map-quests">
+            {entries.map(({ task, goals }, index) => {
+              const color = colors[index % colors.length];
+              const pins = data.flatMap((a, i) =>
+                a.index === index ? [{ ...a, number: i + 1 }] : [],
+              );
+              return (
+                <section className="map-quest" key={task.id}>
+                  <h3>
+                    <i style={{ background: color }} />
+                    {task.name}
+                  </h3>
+                  {goals.map((goal) => {
+                    const spots = pins.filter((a) => a.goalId === goal.id);
+                    return (
+                      <div className="map-objective" key={goal.id}>
+                        <span>{goal.text}</span>
+                        {spots.length ? (
+                          <div className="map-spots">
+                            {spots.map((a) => {
+                              const floorName = showFloors
+                                ? levels.find((f) => f.id === a.level)?.label ||
+                                  "階不明"
+                                : "";
+                              return (
+                                <button
+                                  className="goal-link"
+                                  key={a.number}
+                                  aria-label={[
+                                    a.title,
+                                    a.goal,
+                                    "地点" + a.number,
+                                    floorName,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                  onClick={() => focusPoint(a, a.number)}
+                                >
+                                  <b style={{ background: color }}>
+                                    {a.number}
+                                  </b>
+                                  {floorName}
+                                  <LocateFixed size={14} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <small>地点指定なし / 不明</small>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </div>
         </>
       )}
     </div>

@@ -32,7 +32,7 @@ function earlyTasks(c: Catalog): EarlyTask[] {
     text: string,
     areas: string[],
     count: number,
-    need: string,
+    need?: string,
   ): Objective {
     return {
       id,
@@ -130,7 +130,34 @@ function earlyTasks(c: Catalog): EarlyTask[] {
       id: "untar-rerouting",
       name: "Rerouting…",
       location: idFor("woods"),
-      note: "暫定情報。Lay the Cable の後、Woodsで国連部隊の報告書を回収・納品し、10人を倒すとの報告。前提と対象はゲーム内で確認してください。",
+      requires: "untar-cable",
+      xp: 14000,
+      note: "Woods北部の放棄された国連検問所付近で、車両2台の部隊を捜索。国連兵を攻撃しないよう注意してください。",
+      objectives: idFor("woods")
+        ? [
+            goal(
+              "intel",
+              "findQuestItem",
+              "国連機動部隊の報告書を回収して生還する",
+              ["woods"],
+              1,
+            ),
+            goal(
+              "handover",
+              "giveQuestItem",
+              "報告書をPeacekeeperに渡す",
+              [],
+              1,
+            ),
+            goal(
+              "targets",
+              "shoot",
+              "Woodsで任意の敵を10人倒す",
+              ["woods"],
+              10,
+            ),
+          ]
+        : [],
     },
     {
       id: "untar-market",

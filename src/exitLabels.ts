@@ -48,7 +48,7 @@ export function layoutExitLabels(canvas: HTMLElement) {
   const view = canvas.getBoundingClientRect();
   const reserved = Array.from(
     surface.querySelectorAll(
-      ".pin, .pin-floor, .goal-group, .leaflet-control-zoom, .fit, .compare-toggle, .floor-rail, .credit, .mapmsg",
+      ".pin, .pin-floor, .map-expand, .leaflet-control-zoom, .fit, .compare-toggle, .floor-rail, .credit, .mapmsg",
     ),
     (el) => el.getBoundingClientRect(),
   ).filter((b) => b.width && b.height && overlaps(b, view));

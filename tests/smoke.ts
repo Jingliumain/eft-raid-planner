@@ -152,7 +152,11 @@ try {
   await page.locator("img.leaflet-image-layer").waitFor();
   await page.screenshot({ path: ".cache/map.png" });
   if (offline) {
-    await page.locator(".goal-link").filter({ hasText: "Debut" }).click();
+    await page
+      .locator(".map-quest")
+      .filter({ hasText: "Debut" })
+      .locator(".goal-link")
+      .click();
     await page
       .locator(".leaflet-popup-content")
       .filter({ hasText: "Debut" })
@@ -161,17 +165,16 @@ try {
     await page.locator(".leaflet-popup-close-button").click();
     await button("全階").click();
     await button("全体表示").click();
-    for (
-      let i = 0;
-      i < 4 && !(await page.locator(".goal-group").count());
-      i++
-    ) {
+    const total = await page.locator(".goal-link").count();
+    assert(total >= 3);
+    for (let i = 0; i < 4; i++) {
       await page.locator(".leaflet-control-zoom-out").click();
       await page.waitForFunction(
         () => !document.querySelector(".leaflet-zoom-anim"),
       );
+      assert.equal(await page.locator(".goal-pin").count(), total);
     }
-    await page.locator(".goal-group").first().click({ timeout: 5000 });
+    await button("階別図").click();
     await page.locator(".floor-maps").waitFor();
     await button("2Fの階別図").click();
     assert.equal(await button("2F").getAttribute("aria-pressed"), "true");

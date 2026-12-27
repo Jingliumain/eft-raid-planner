@@ -467,7 +467,10 @@ function App() {
             </button>
           </div>
         </header>
-        <section className="content" key={page + key}>
+        <section
+          className={page === "マップ" ? "content map-page" : "content"}
+          key={page + key}
+        >
           {web && <WebStatus app={app} />}
           {(saveError || error || c.warnings.length > 0) && (
             <div className="warn">
@@ -492,10 +495,12 @@ function App() {
           ) : page === "出撃プラン" ? (
             <Raid />
           ) : page === "マップ" ? (
-            <>
-              <Controls />
-              <MapView area={plan.map} entries={entries} c={c} />
-            </>
+            <MapView
+              controls={<Controls />}
+              area={plan.map}
+              entries={entries}
+              c={c}
+            />
           ) : page === "弾薬" ? (
             <Ammo />
           ) : page === "アイテム・鍵" ? (
@@ -2187,7 +2192,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.8" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.9" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

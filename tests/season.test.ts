@@ -180,3 +180,25 @@ test("a unique published kill goal inherits the partial counter and chosen task"
   assert.deepEqual(next.progress, { "real/published": 3 });
   assert.deepEqual(p.progress, { "untar-peace/scavs": 3 });
 });
+
+test("Rerouting has two Woods raid goals and a separate handover after Lay the Cable", () => {
+  const c = withSeasonTasks({
+    ...base,
+    maps: [{ slug: "woods", id: "w" } as Area],
+  });
+  const t = c.tasks.find((t) => t.id === "untar-rerouting")!;
+  assert.equal(gate(t, fresh(), c).state, "locked");
+  assert.equal(
+    gate(t, mark(fresh(), "untar-cable", "complete"), c).state,
+    "check",
+  );
+  assert.deepEqual(
+    here(t, fresh(), "w").map((o) => [o.type, o.count]),
+    [
+      ["findQuestItem", 1],
+      ["shoot", 10],
+    ],
+  );
+  assert.equal(here(t, fresh(), "customs").length, 0);
+  assert.equal(t.objectives.find((o) => o.type === "giveQuestItem")?.count, 1);
+});
