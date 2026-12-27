@@ -1366,3 +1366,20 @@ dialog:has(.guide) .between {
   color: var(--mint);
   flex: none;
 }
+.exit-list small {
+  display: block;
+  margin-top: 3px;
+}
+.winter-info {
+  background: #101920;
+  border-left: 3px solid var(--gold);
+  border-radius: 5px;
+  padding: 12px 16px;
+  margin: 12px 0;
+}
+.winter-info b {
+  color: var(--gold);
+}
+.winter-info p {
+  margin: 5px 0;
+}

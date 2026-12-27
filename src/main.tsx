@@ -70,6 +70,7 @@ import {
 import { MapView } from "./Map";
 import { saveQueue, trackerProfile, exportFile, preview } from "./backup";
 import { web, useWebApp, WebSettings, WebStatus } from "./web";
+import { seasonProgress, withSeasonTasks, winterNews } from "./season";
 import "./style.css";
 
 const pages = [
@@ -156,7 +157,7 @@ function HelpButton() {
 function App() {
   const app = useWebApp();
   const [mode, changeMode] = useState<Mode>("regular"),
-    [catalog, setCatalog] = useState<Catalog>(),
+    [rawCatalog, setCatalog] = useState<Catalog>(),
     [archive, setArchive] = useState<Archive>(),
     [nonce, setNonce] = useState(0),
     [busy, setBusy] = useState(true),
@@ -230,8 +231,18 @@ function App() {
       live = false;
     };
   }, [mode, nonce, ready]);
+  const catalog = useMemo(
+    () =>
+      rawCatalog && mode === "pvp-season"
+        ? withSeasonTasks(rawCatalog)
+        : rawCatalog,
+    [rawCatalog, mode],
+  );
   const key = mode === "pvp-season" ? mode + ":" + catalog?.season : mode;
-  const p = useMemo(() => archive?.profiles[key] ?? fresh(), [archive, key]);
+  const p = useMemo(
+    () => seasonProgress(catalog, archive?.profiles[key] ?? fresh()),
+    [archive, key, catalog],
+  );
   const ranked = useMemo(
     () => (catalog ? plans(catalog, p) : []),
     [catalog, p],
@@ -624,6 +635,7 @@ function Home() {
   const reports = active.filter(
     (t) =>
       !t.story &&
+      !t.announced &&
       visibleGoals(t, p).every((o) => o.optional || o.type.startsWith("give")),
   );
   return (
@@ -910,7 +922,8 @@ function TaskRow({ t, check }: { t: Task; check?: React.ReactNode }) {
       {check}
       <button className="taskname" onClick={() => openTask(t.id)}>
         <b>
-          {t.name} {t.kappa && <small className="gold">Kappa</small>}
+          {t.name} {t.announced && <small className="gold">先行登録</small>}{" "}
+          {t.kappa && <small className="gold">Kappa</small>}
         </b>
         <small>
           {c.traders[t.trader] || "Story"}　Lv.{t.min || "—"}　
@@ -950,7 +963,17 @@ function Tasks({ initial }: { initial: string }) {
     [limit, more] = useState(60);
   const matches = c.tasks.filter(
     (t) =>
-      !t.story && contains(t.name + " " + t.en + " " + c.traders[t.trader], q),
+      !t.story &&
+      contains(
+        t.name +
+          " " +
+          t.en +
+          " " +
+          c.traders[t.trader] +
+          (t.seasonal ? " シーズン UNTAR Control" : "") +
+          (t.id === "untar-elements" ? " WINTER DROPS 2027" : ""),
+        q,
+      ),
   );
   const filtered = matches.filter(
     (t) =>
@@ -958,9 +981,11 @@ function Tasks({ initial }: { initial: string }) {
       (!trader || t.trader === trader) &&
       (!map || t.objectives.some((o) => o.maps.includes(map))) &&
       (!filter ||
-        (filter === "dialogue"
-          ? needsDialogue(t, p, c)
-          : gate(t, p, c).state === filter)),
+        (filter === "seasonal"
+          ? t.seasonal
+          : filter === "dialogue"
+            ? needsDialogue(t, p, c)
+            : gate(t, p, c).state === filter)),
   );
   const hidden = matches.length - filtered.length;
   function clearFilters() {
@@ -1033,8 +1058,18 @@ function Tasks({ initial }: { initial: string }) {
         >
           会話を確認
         </button>
+        {c.tasks.some((t) => t.seasonal) && (
+          <button
+            aria-pressed={filter === "seasonal"}
+            className={filter === "seasonal" ? "on" : ""}
+            onClick={() => filterBy("seasonal")}
+          >
+            シーズン限定
+          </button>
+        )}
         <small>{filtered.length} 件</small>
       </div>
+      {filter === "seasonal" && <WinterInfo />}
       {hidden > 0 && (q.trim() || !filtered.length) ? (
         <div className="hidden-matches row wrap" role="status">
           <span>
@@ -1157,6 +1192,24 @@ function Story() {
     </>
   );
 }
+function WinterInfo() {
+  return (
+    <div className="winter-info">
+      <div className="between wrap">
+        <b>WINTER DROPS 2027</b>
+        <button className="link" onClick={() => external(winterNews)}>
+          公式告知 <ExternalLink size={13} />
+        </button>
+      </div>
+      <p>
+        Peacekeeper の「Peace Begins with
+        Me」を完了し、Twitchを連携して期間中にEFT配信を15分視聴すると「Undesirable
+        Elements」が解放されます。
+      </p>
+      <small>日本時間　12/28 0:00 ～ 1/5 23:59</small>
+    </div>
+  );
+}
 function Detail({ task: t }: { task: Task }) {
   const { p, c, set, openTask, go, setWeapon, inspect } = useStore();
   const [reveal, show] = useState(false);
@@ -1169,7 +1222,8 @@ function Detail({ task: t }: { task: Task }) {
       <div className="row wrap">
         <span className={"pill " + state}>{labels[state]}</span>
         <small>
-          {c.traders[t.trader] || "ストーリー"}　{num(t.xp)} XP
+          {c.traders[t.trader] || "ストーリー"}　
+          {t.announced ? "先行登録" : num(t.xp) + " XP"}
         </small>
         <select
           aria-label="進捗"
@@ -1216,7 +1270,16 @@ function Detail({ task: t }: { task: Task }) {
           前提 {pre.length} 件を確認して完了
         </button>
       )}
-      <h3>目標</h3>
+      {t.announced ? (
+        <>
+          <WinterInfo />
+          <p className="hint">
+            目標・報酬はデータ未配信です。進捗は手動で記録できます。出撃プランにはまだ反映されません。
+          </p>
+        </>
+      ) : (
+        <h3>目標</h3>
+      )}
       {t.objectives
         .filter(
           (o) => !t.story || reveal || cur.includes(o) || !remaining(p, t, o),
@@ -2013,12 +2076,14 @@ function Settings() {
         <h2>データとクレジット</h2>
         <p role="status">
           {c.seasonName || modes[mode]} · サブクエスト{" "}
-          {c.tasks.filter((t) => !t.story).length}件
+          {c.tasks.filter((t) => !t.story && !t.announced).length}件
+          {c.tasks.some((t) => t.announced) &&
+            " ＋ 先行登録 " + c.tasks.filter((t) => t.announced).length + "件"}
           <br />
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.5" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.6" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

@@ -5,6 +5,7 @@ import { floorImage, FloorMaps } from "./FloorMaps";
 import { clusters, floors, locateFloor, spread } from "./floors";
 import { layoutExitLabels } from "./exitLabels";
 import { external } from "./data";
+import { oldExitName, restrictedExits, untarSeason } from "./season";
 import { type Entry, type Area, type Catalog, type Point } from "./model";
 import { ExternalLink, LocateFixed, Layers, ArrowUpRight } from "lucide-react";
 
@@ -89,6 +90,7 @@ export function MapView({
   const [floor, setFloor] = useState(""),
     [doors, setDoors] = useState(false),
     [exits, setExits] = useState(!compact),
+    [scavMap, setScavMap] = useState(""),
     [names, setNames] = useState(true),
     [route, setRoute] = useState(true),
     [msg, setMsg] = useState("");
@@ -138,6 +140,7 @@ export function MapView({
   useEffect(() => {
     setFloor("");
     setCompare(false);
+    setScavMap("");
   }, [area.id]);
   const mapRef = useRef<L.Map | null>(null);
   const { xy, bounds } = useMemo(() => {
@@ -157,17 +160,19 @@ export function MapView({
     return { xy, bounds };
   }, [g]);
   const exitPins = useRef(new Map<Exit, L.Marker>());
-  const candidates = useMemo(() => {
-    const list: Exit[] = [];
+  const season = c.season === untarSeason;
+  const { normal, scav } = useMemo(() => {
+    const normal: Exit[] = [],
+      scav: Exit[] = [];
     for (const e of area.exits) {
       const p = e.position;
       if (
-        e.faction === "scav" ||
         !Number.isFinite(p.x) ||
         !Number.isFinite(p.z) ||
         (g?.svgPath && !bounds.pad(0.03).contains(xy(p)))
       )
         continue;
+      const list = e.faction === "scav" ? scav : normal;
       if (
         list.some(
           (other) =>
@@ -179,8 +184,11 @@ export function MapView({
         continue;
       list.push(e);
     }
-    return list.sort((a, b) => a.name.localeCompare(b.name, "en"));
+    const byName = (a: Exit, b: Exit) => a.name.localeCompare(b.name, "en");
+    return { normal: normal.sort(byName), scav: scav.sort(byName) };
   }, [area, g, bounds, xy, levels]);
+  const showScav = season && scavMap === area.id && scav.length > 0;
+  const candidates = showScav ? scav : normal;
   function fitView(map: L.Map) {
     const narrow = map.getSize().x <= 610;
     map.fitBounds(
@@ -413,22 +421,27 @@ export function MapView({
       markers.push({ marker, location, level: level?.id, number, color });
     }
     if (exits)
-      for (const e of candidates)
+      for (const e of candidates) {
+        const previous = oldExitName(area.slug, e.name);
+        const faction =
+          e.faction === "pmc"
+            ? "PMC"
+            : e.faction === "shared"
+              ? "PMC・Scav共通"
+              : e.faction === "scav"
+                ? "Scav / Friend’s Extract 候補"
+                : "対象不明";
         dot(
           e.position,
-          "#5cf1be",
+          e.faction === "scav" ? "#cfb3ff" : "#5cf1be",
           e.name,
           "",
           28,
-          "脱出候補 · " +
-            (e.faction === "pmc"
-              ? "PMC"
-              : e.faction === "shared"
-                ? "PMC・Scav共通"
-                : "対象不明"),
+          "脱出候補 · " + faction + (previous ? "　旧名 " + previous : ""),
           undefined,
           e,
         );
+      }
     if (doors)
       for (const e of area.locks)
         dot(
@@ -625,6 +638,15 @@ export function MapView({
               {title}
             </button>
           ))}
+          {season && scav.length > 0 && exits && (
+            <button
+              className={showScav ? "on" : ""}
+              aria-pressed={showScav}
+              onClick={() => setScavMap(showScav ? "" : area.id)}
+            >
+              {showScav ? "PMCの出口に戻す" : "Scavの出口を見る"}
+            </button>
+          )}
           {area.wiki && (
             <button onClick={() => external(area.wiki)}>
               Wiki <ExternalLink size={13} />
@@ -632,6 +654,21 @@ export function MapView({
           )}
         </div>
       )}
+      {!compact &&
+        exits &&
+        season &&
+        (showScav || restrictedExits(area.slug)) && (
+          <p className="hint">
+            {showScav ? (
+              <>
+                <b className="gold">Scavの出口を表示中</b>　Friend’s Extract
+                適用時にPMCが使える追加の1か所は、レイド内で確認してください。
+              </>
+            ) : (
+              "今季は一部の出口にUNTARとの敵対・時間・ソロ・スキル・装備の条件があります。車両の支払いはユーロです。"
+            )}
+          </p>
+        )}
       <div className="atlas">
         <div
           className="surface"
@@ -728,9 +765,17 @@ export function MapView({
       </div>
       {!compact && (
         <>
+          {exits && !area.exits.length && (
+            <p className="hint">
+              このマップの脱出地点はデータ未配信です。ゲーム内で確認してください。
+            </p>
+          )}
           {exits && candidates.length > 0 && (
             <details className="exit-list" key={area.id}>
-              <summary>脱出地点一覧（全階） · {candidates.length}件</summary>
+              <summary>
+                {showScav && "Scav "}脱出地点一覧（全階） · {candidates.length}
+                件
+              </summary>
               <p className="hint">
                 名前を押すと地図で位置を確認できます。今回使える出口と条件はゲーム内で確認してください。
               </p>
@@ -743,7 +788,13 @@ export function MapView({
                       exitPins.current.get(e)?.openPopup();
                     }}
                   >
-                    <ArrowUpRight size={17} /> {e.name}
+                    <ArrowUpRight size={17} />
+                    <span>
+                      {e.name}
+                      {oldExitName(area.slug, e.name) && (
+                        <small>旧名 {oldExitName(area.slug, e.name)}</small>
+                      )}
+                    </span>
                   </button>
                 ))}
               </div>

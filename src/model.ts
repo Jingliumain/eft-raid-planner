@@ -75,6 +75,9 @@ export type Objective = {
   need?: string;
 };
 export type Task = {
+  seasonal?: boolean;
+  announced?: boolean;
+  previousId?: string;
   id: string;
   name: string;
   en: string;
