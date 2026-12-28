@@ -80,6 +80,7 @@ import {
   preview,
 } from "./backup";
 import { web, useWebApp, WebSettings, WebStatus } from "./web";
+import { ref as refId, unlocksRef } from "./ref";
 import { withFailedRetreat } from "./failedRetreat";
 import { seasonProgress, withSeasonTasks, winterNews } from "./season";
 import "./style.css";
@@ -1009,7 +1010,8 @@ function TaskRow({
       >
         <span>
           <b>
-            {t.name} {t.announced && <small className="gold">先行登録</small>}{" "}
+            {t.name} {unlocksRef(t) && <small className="gold">Ref解放</small>}{" "}
+            {t.announced && <small className="gold">先行登録</small>}{" "}
             {t.kappa && <small className="gold">Kappa</small>}
           </b>
           <small>
@@ -1055,7 +1057,8 @@ function Tasks({
   order: LocationOrder;
   onOrder: (value: LocationOrder) => void;
 }) {
-  const { p, c, set } = useStore();
+  const { p, c, set, openTask } = useStore();
+  const unlock = c.tasks.find(unlocksRef);
   const [q, setQ] = useState(""),
     [filter, filterBy] = useState(initial),
     [trader, byTrader] = useState(""),
@@ -1072,7 +1075,9 @@ function Tasks({
           t.en +
           " " +
           c.traders[t.trader] +
-          (t.seasonal ? " シーズン UNTAR Control" : "") +
+          (t === unlock ? " Ref解放 Ref開放 レフ解放" : "") +
+          (t.seasonal ? " シーズン" : "") +
+          (t.id.startsWith("untar-") ? " UNTAR Control" : "") +
           (t.id === "untar-elements" ? " WINTER DROPS 2027" : ""),
         q,
       ),
@@ -1204,6 +1209,14 @@ function Tasks({
         )}
         <small>{filtered.length} 件</small>
       </div>
+      {trader === refId && unlock && (
+        <div className="hidden-matches row wrap">
+          <span>Ref解放　Skierに完了報告して報酬を受け取ります。</span>
+          <button onClick={() => openTask(unlock.id)}>
+            {unlock.name} · {labels[gate(unlock, p, c).state]}
+          </button>
+        </div>
+      )}
       {filter === "seasonal" && (
         <>
           <p className="hint">
@@ -1401,6 +1414,12 @@ function Detail({ task: t }: { task: Task }) {
           : "既知の解放条件を満たしています"}
         {p.status[t.id] && "　／ 手動設定を優先中"}
       </p>
+      {unlocksRef(t) && (
+        <p className="gold">
+          Ref解放 ·
+          Skierに完了報告して報酬を受け取ると、Refとの取引が始められます。
+        </p>
+      )}
       {!!pre.length && (
         <button
           onClick={() => {
@@ -1429,9 +1448,11 @@ function Detail({ task: t }: { task: Task }) {
             <small>
               {!t.objectives.length
                 ? "目標未確定のため手動記録のみです。"
-                : t.objectives.some((o) => o.points.length)
-                  ? "進行中にすると出撃プランとマップに反映されます。"
-                  : "進行中にすると出撃プランに反映されます。目標の座標は未配信です。"}
+                : t.objectives.every((o) => o.type.startsWith("give"))
+                  ? "納品数を下の目標で記録できます。"
+                  : t.objectives.some((o) => o.points.length)
+                    ? "進行中にすると出撃プランとマップに反映されます。ピンは参考位置です。"
+                    : "進行中にすると出撃プランに反映されます。地点ピンはありません。"}
             </small>
           </div>
         </>
@@ -2307,7 +2328,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.11" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.12" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

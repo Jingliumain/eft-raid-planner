@@ -1,59 +1,18 @@
-import {
-  mark,
-  type Catalog,
-  type Objective,
-  type Profile,
-  type Task,
-} from "./model";
+import { mark, type Catalog, type Profile, type Task } from "./model";
+
+import { earlyGoals, type EarlyTask } from "./early";
+import { refTasks, ref, skier, partTwo } from "./ref";
 
 export const untarSeason = "6ae4930d8814ccf1cd045e5b";
 export const winterNews =
   "https://store.steampowered.com/news/app/3932890/view/759583093144161428";
 const peacekeeper = "5935c25fb3acc3127c3d8cd9";
-const series = /\[(?:winter drops 2027|untar control)\]/gi;
+const series = /\[(?:winter drops 2027|untar control|season pvp)\]/gi;
 
 // Reported launch-week objectives. Keep these out of the cached API response.
 // https://outputlag.com/guides/tarkov-untar-control-tasks/
-type EarlyTask = {
-  id: string;
-  name: string;
-  requires?: string;
-  xp?: number;
-  location?: string | null;
-  note: string;
-  objectives?: Objective[];
-  unknownTrader?: boolean;
-};
 function earlyTasks(c: Catalog): EarlyTask[] {
-  const idFor = (slug: string) => c.maps.find((m) => m.slug === slug)?.id;
-  function goal(
-    id: string,
-    type: string,
-    text: string,
-    areas: string[],
-    count: number,
-    need?: string,
-  ): Objective {
-    return {
-      id,
-      type,
-      text,
-      en: text,
-      count,
-      need,
-      optional: false,
-      maps: areas.map(idFor).filter((id): id is string => !!id),
-      points: [],
-      items: [],
-      fir: false,
-      keys: [],
-      weapons: [],
-      wear: [],
-      mods: [],
-      avoid: [],
-      hours: [],
-    };
-  }
+  const { idFor, goal } = earlyGoals(c);
   const stash = (id: string, slug: string, text: string) =>
     goal(
       id,
@@ -80,8 +39,58 @@ function earlyTasks(c: Catalog): EarlyTask[] {
     5,
     "UNTAR radio を特殊スロットに装備推奨",
   );
+  const reserve = idFor("reserve");
+  const inAndOut: EarlyTask[] =
+    reserve && c.traders[skier]
+      ? [
+          {
+            id: "untar-in-out",
+            name: "[UNTAR Control] In and Out",
+            trader: skier,
+            requires: "untar-rerouting",
+            location: reserve,
+            xp: 35000,
+            note: "地下倉庫の設置用にPSP系とPSV系の鍵を各1本持参します。設置地点の座標は未配信です。最後は脱出地点「Exit to Woods」を使います。Woods行きの移動地点と取り違えないよう注意してください。",
+            objectives: [
+              {
+                ...goal(
+                  "psp",
+                  "plantItem",
+                  "PSP倉庫間のロッカーに RB-PSP1 または RB-PSP2 を設置",
+                  ["reserve"],
+                  1,
+                ),
+                items: ["5d80cb3886f77440556dbf09", "5d95d6fa86f77424484aa5e9"],
+              },
+              {
+                ...goal(
+                  "psv",
+                  "plantItem",
+                  "PSV2倉庫付近の黄色いフォークリフトに RB-PSV1 または RB-PSV2 を設置",
+                  ["reserve"],
+                  1,
+                ),
+                items: ["5d80cb5686f77440545d1286", "5d95d6be86f77424444eb3a7"],
+              },
+              {
+                ...goal(
+                  "exit",
+                  "extract",
+                  "Exit to Woods から生還する",
+                  ["reserve"],
+                  1,
+                ),
+                points:
+                  c.maps
+                    .find((m) => m.id === reserve)
+                    ?.exits?.filter((x) => x.name === "Exit to Woods")
+                    .map((x) => ({ ...x.position, map: reserve })) ?? [],
+              },
+            ],
+          },
+        ]
+      : [];
   const later = [
-    ["hydra", "Decapitate the Hydra", "弾薬ケース", "15"],
     ["radio", "Radio Silence", "医療品ケース", "20"],
     ["crisis", "Crisis of Confidence", "プレートケース", "25"],
     ["tribunal", "Field Tribunal", "マガジンケース", "30"],
@@ -171,6 +180,16 @@ function earlyTasks(c: Catalog): EarlyTask[] {
       requires: "untar-peace",
       note: "WINTER DROPS 2027 の開始タスクです。",
     },
+    {
+      id: "untar-hydra",
+      name: "Decapitate the Hydra",
+      requires: "untar-rerouting",
+      location: null,
+      xp: 35000,
+      note: "複数レイドで合計3人。UNTAR 弾薬ケースの購入条件は Lv.15 とこのタスクの完了です。",
+      objectives: [goal("bosses", "shoot", "任意のボスを倒す", [], 3)],
+    },
+    ...inAndOut,
     ...later.map(([id, name, reward, level]) => ({
       id: "untar-" + id,
       name,
@@ -191,6 +210,8 @@ function earlyTasks(c: Catalog): EarlyTask[] {
 function canonical(name: string) {
   return name
     .replace(series, "")
+    .replace(/^untar control\s*:\s*/i, "")
+    .replace(/[–—]/g, "-")
     .trim()
     .toLowerCase()
     .replace(/[.…]+$/, "");
@@ -202,13 +223,15 @@ export function withSeasonTasks(c: Catalog): Catalog {
   );
   const extra: Task[] = [];
   const resolved = new Map<string, string>();
-  for (const entry of earlyTasks(c)) {
+  for (const entry of [...earlyTasks(c), ...refTasks(c)]) {
     const { id, name, requires, note, unknownTrader } = entry;
+    const trader = entry.trader ?? peacekeeper;
     const index = tasks.findIndex(
       (t) =>
         !t.story &&
-        (unknownTrader || t.trader === peacekeeper) &&
-        canonical(t.en) === canonical(name),
+        (t.id === id ||
+          ((unknownTrader || t.trader === trader) &&
+            canonical(t.en) === canonical(name))),
     );
     if (index >= 0) {
       tasks[index] = { ...tasks[index], seasonal: true, previousId: id };
@@ -221,7 +244,7 @@ export function withSeasonTasks(c: Catalog): Catalog {
       id,
       name,
       en: name,
-      trader: unknownTrader ? "unconfirmed" : peacekeeper,
+      trader: unknownTrader ? "unconfirmed" : trader,
       seasonal: true,
       announced: true,
       note,
@@ -230,13 +253,20 @@ export function withSeasonTasks(c: Catalog): Catalog {
       xp: entry.xp ?? 0,
       wiki: "",
       kappa: false,
-      min: 0,
+      min: entry.min ?? 0,
       faction: "Any",
-      req: prerequisite ? [{ task: prerequisite, status: ["complete"] }] : [],
-      traderReq: [],
+      req: prerequisite
+        ? [
+            {
+              task: prerequisite,
+              status: entry.activePrerequisite ? ["active"] : ["complete"],
+            },
+          ]
+        : [],
+      traderReq: entry.traderReq ?? [],
       delay: 0,
       prestige: 0,
-      excludes: [],
+      excludes: entry.excludes ?? [],
       objectives: entry.objectives ?? [],
       keys: [],
       unknown: [
@@ -245,6 +275,19 @@ export function withSeasonTasks(c: Catalog): Catalog {
           : "受注条件はゲーム内で確認",
       ],
     });
+  }
+  // A branch can refer to later entries. Resolve their IDs after matching the feed.
+  for (const task of extra)
+    task.excludes = task.excludes.map((id) => resolved.get(id) ?? id);
+  const easy = resolved.get(partTwo);
+  const viewership = tasks.findIndex(
+    (t) => t.trader === ref && t.en === "Provide Viewership" && !t.req.length,
+  );
+  if (easy && viewership >= 0) {
+    tasks[viewership] = {
+      ...tasks[viewership],
+      req: [{ task: easy, status: ["active", "complete"] }],
+    };
   }
   const traders = extra.some((t) => t.trader === "unconfirmed")
     ? { ...c.traders, unconfirmed: "依頼主未確認" }

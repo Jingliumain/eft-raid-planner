@@ -55,6 +55,7 @@ Get-FileHash .\EFT-Raid-Planner-x64-setup.exe -Algorithm SHA256
 
 ## データと制約
 
+- Refを解放するには、Skierの「Easy Money - Part 1」でポスターを貼り、報酬を受け取ります。トレーダーをRefにすると解放タスクも上部から開けます。「Ref解放」でも検索できます。シーズンPvPは通常PvPやPvEと依頼の内容・IDが異なります。先行登録の受注順と場所は参考情報です。実際の受注状況に合わせて手動で設定してください。
 - Jaegerの「The Guiding Hand - Failed Retreat」は3モード共通の先行登録です。「タスク」→「すべて」で「Failed Retreat」を検索してください。目標と報酬は[日本語Wiki](https://wikiwiki.jp/eft/Jaeger/The%20Guiding%20Hand%20-%20Failed%20Retreat)、[攻略手順](https://outputlag.com/guides/tarkov-end-of-the-line/)、[タスクID](https://www.eftarkov.com/task/6afff81825e7cd0e1237ebb5)を参照。ReserveのWoods移動地点は[tarkov.devの地図データ](https://json.tarkov.dev/pvp-season/maps)を使用。兵舎のピンは建物の目安で、判定範囲と第1・第2の対応は未確認です。
 - 進捗は通常PvP、PvE、シーズンID別に管理します。Windows版の保存先はアプリ設定ディレクトリ内の SQLite です。ゲームへのログインやログの監視はありません。モードごとに初回と24時間経過後の起動・切り替え時にデータを取得します。Web版でゲーム更新後に最新の配信内容を確認するには、対象モードを選び「設定」→「データ更新」を押します。「データとクレジット」にシーズン名、サブクエスト件数、端末での最終取得日時が表示されます。「タスク」→「シーズン限定」で今季の対象を表示します。「先行登録」は公式告知や攻略情報に基づく暫定データです。目標があるものは出撃プランにも反映し、未確定のものは進捗のみ記録できます。正式データに切り替わるときはタスク状態を引き継ぎます。目標ごとの達成数は再確認してください。キャッシュ済みの内容はオフラインでも参照できます。地図は初回表示時に取得します。階別図は対応マップで表示範囲の詳細画像を assets.tarkov.dev から読み込みます。オフラインでは保存済みのSVGを使用します。
 - 「設定」で全モードのJSONを書き出せます。復元は全モードを置き換えます。確認画面で件数と削除対象を確認してください。復元や取り込みに成功すると、それまでの進捗を1回分だけ端末に退避します。「取り込み前のJSONを保存」で書き出し、「読み込む」で戻せます。TarkovTrackerの一部のバックアップ形式からは、選択モードの認識できた完了・失敗のみ統合できます。
@@ -85,6 +86,7 @@ PWA のプレビューは表示された URL の `/eft-raid-planner/` を開き�
 
 このリポジトリの自作コードは MIT ライセンスです。ゲームの商標、外部データ、画像は各権利者に帰属します。外部素材を利用する本アプリは無料・非商用です。
 
+- Ref関連の先行登録は[Skierの解放タスク](https://tarkov.help/en/quest/easy-money-1)、[シーズンのRef一覧](https://www.eftarkov.com/task?mode=season&trader=%E7%AB%9E%E6%8A%80%E5%9C%BA%E8%A3%81%E5%88%A4)、[モード別の資料](https://takefu.cn/html/ref/)、[通常PvPの共通地点・装備データ](https://json.tarkov.dev/regular/tasks)を参照。UNTARの追加目標は[シーズン2攻略](https://xpjournal.com/tarkov-season-2-quests/)と[In and Out の目標](https://tarkovforge.com/task-guide/untar-control-in-and-out)を参照し、依頼主はゲーム内画面に合わせてSkierとしています。
 - シーズン2の先行情報は[公式告知](https://store.steampowered.com/news/app/3932890/view/759583093144161401)、[おーやさんの脱出地点まとめ](https://x.com/You_meany/status/2137020707322405008)、Output Lag の[脱出条件](https://outputlag.com/guides/tarkov-season-2-extracts-gps/)と[タスク攻略](https://outputlag.com/guides/tarkov-untar-control-tasks/)、[VGTimesのRerouting攻略](https://vgtimes.ru/guides/178832-untar-v-escape-from-tarkov-pravila-mirotvorcev-raciya-i-kvesty.html)を参照。金枠は12月27日の配信で追加された候補です。利用条件や必要額はレイド内の表示を優先してください。
 - [tarkov.dev](https://tarkov.dev/api) のタスク、アイテム、トレーダー、マップ情報と [地図の座標設定](https://github.com/the-hideout/tarkov-dev/blob/main/src/data/maps.json)
 - [Shebuka ほかによるSVG地図](https://github.com/the-hideout/tarkov-dev-svg-maps) は [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。表示時に階層を切り替え、位置情報を重ねます。配布元の利用条件に従ってください。
