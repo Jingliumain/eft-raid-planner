@@ -33,6 +33,7 @@ type Pin = Point & {
   title: string;
   goal: string;
   goalId: string;
+  pickup: boolean;
   index: number;
   level?: string;
 };
@@ -213,6 +214,7 @@ export function MapView({
               title: task.name,
               goal: o.text,
               goalId: o.id,
+              pickup: o.type === "findQuestItem" || o.type === "findItem",
               index,
               level,
             });
@@ -445,6 +447,27 @@ export function MapView({
       color: string;
     }[] = [];
     let selected = floor;
+    // A player may need every item in a room, not just one alternative spawn.
+    const pickupNotes = new Map<number, string>();
+    const bundles = (groupNearby ? nearby : []).map((numbers) => {
+      const goals = new Map<string, string>();
+      for (const n of numbers) {
+        const pin = data[n - 1];
+        goals.set(pin.goalId, pin.goal);
+      }
+      const multiple = goals.size > 1;
+      const count = multiple
+        ? "回収目標" + goals.size + "件"
+        : "候補" + numbers.length + "か所";
+      const label = count + "（" + numbers.join("、") + "）";
+      if (multiple) for (const n of numbers) pickupNotes.set(n, label);
+      return {
+        numbers,
+        label: label + "を拡大",
+        badge: multiple ? goals.size + "件" : "×" + numbers.length,
+        summary: [...goals.values()].join(" / "),
+      };
+    });
     function popupPadding() {
       const width = map.getSize().x;
       // On small maps the task drawer button sits in a second row.
@@ -488,7 +511,7 @@ export function MapView({
           title,
           detail,
           goal ? p.y : undefined,
-          note,
+          [note, number && pickupNotes.get(number)].filter(Boolean).join(" · "),
           interactive && goal
             ? {
                 open: () => openTask(goal.taskId),
@@ -598,7 +621,7 @@ export function MapView({
     // and their original route numbers for zoom, floor changes and list links.
     const byNumber = new Map(markers.map((m) => [m.number, m]));
     let expanded: number[] | undefined;
-    const groups = (groupNearby ? nearby : []).flatMap((numbers) => {
+    const groups = bundles.flatMap(({ numbers, label, badge, summary }) => {
       const members = numbers.flatMap((n) => byNumber.get(n) ?? []);
       if (members.length !== numbers.length) return [];
       const first = members[0];
@@ -615,12 +638,10 @@ export function MapView({
         first.color,
         compact ? undefined : level,
       );
-      const badge = document.createElement("span");
-      badge.className = "pin-count";
-      badge.textContent = "×" + numbers.length;
-      body.append(badge);
-      const label =
-        "候補" + numbers.length + "か所（" + numbers.join("、") + "）を拡大";
+      const count = document.createElement("span");
+      count.className = "pin-count";
+      count.textContent = badge;
+      body.append(count);
       const marker = L.marker(first.location, {
         icon: L.divIcon({
           className: "pin goal-pin goal-group",
@@ -631,7 +652,7 @@ export function MapView({
       }).bindTooltip(
         pinText(
           pin.title,
-          pin.goal,
+          summary,
           undefined,
           [level, label].filter(Boolean).join(" · "),
         ),
@@ -646,7 +667,7 @@ export function MapView({
           .getElement()
           ?.setAttribute(
             "aria-label",
-            [pin.title, pin.goal, level, label].filter(Boolean).join(" · "),
+            [pin.title, summary, level, label].filter(Boolean).join(" · "),
           ),
       );
       const expand = () => {
@@ -1156,7 +1177,7 @@ export function MapView({
             )}
             {groupNearby &&
               nearby.length > 0 &&
-              "「×4」などの数字は近くにある候補の数です。押すと各地点を拡大します。"}
+              "「×4」は同じ目標の候補4か所、「2件」は同じタスクの別々の回収目標2件です。押すと各地点を拡大します。"}
             ピンの吹き出しでタスク名を押すと詳細を開けます。番号は巡回の参考順で、実線の先の点が本来の位置です。
           </p>
           <div className="map-quests">

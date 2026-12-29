@@ -71,10 +71,11 @@ const g: Geometry = {
     },
   ],
 };
-test("only nearby candidates of the same task, objective and floor share a pin", () => {
+test("only nearby candidates of the same task, objective and floor share a pin by default", () => {
   const point = {
     taskId: "cpsu",
     goalId: "record",
+    pickup: true,
     x: 245,
     y: -0.3,
     z: 58,
@@ -83,7 +84,7 @@ test("only nearby candidates of the same task, objective and floor share a pin",
   const pins = [
     point,
     { ...point, x: 249, z: 57.8 },
-    { ...point, goalId: "office" },
+    { ...point, goalId: "office", pickup: false },
     { ...point, x: 247, z: 51, y: -0.5 },
     { ...point, x: 246, z: 55 },
     { ...point, taskId: "another" },
@@ -101,6 +102,32 @@ test("only nearby candidates of the same task, objective and floor share a pin",
     [[1, 2]],
   );
   assert.deepEqual(nearbyCandidates([]), []);
+});
+test("nearby pickups share a task pin even for separate items, visits and other tasks stay separate", () => {
+  const item = {
+    taskId: "chemical",
+    goalId: "evidence",
+    pickup: true,
+    x: 194,
+    y: 3.7,
+    z: 171,
+    level: "2F",
+  };
+  assert.deepEqual(
+    nearbyCandidates([
+      item,
+      { ...item, taskId: "other" },
+      { ...item, goalId: "visit", pickup: false },
+      { ...item, goalId: "info", x: 195, y: 4.4, z: 173 },
+      { ...item, goalId: "folder", taskId: "other", x: 195 },
+      { ...item, goalId: "upstairs", level: "3F" },
+      { ...item, goalId: "far", z: 201 },
+    ]),
+    [
+      [1, 4],
+      [2, 5],
+    ],
+  );
 });
 test("classify the same coordinates by building, altitude and reversed extent corners", () => {
   const levels = floors(g);

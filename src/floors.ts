@@ -110,7 +110,12 @@ export function locateFloor(levels: Floor[], p: Point): Floor | undefined {
 
 // Use route numbers so the drawer and individual links never change on zoom.
 // Every pair must be close, so a chain of small gaps cannot hide a distant room.
-type Candidate = Point & { taskId: string; goalId: string; level?: string };
+type Candidate = Point & {
+  taskId: string;
+  goalId: string;
+  pickup: boolean;
+  level?: string;
+};
 export function nearbyCandidates(points: Candidate[]) {
   const groups: number[][] = [];
   points.forEach((p, i) => {
@@ -119,7 +124,7 @@ export function nearbyCandidates(points: Candidate[]) {
         const q = points[n - 1];
         return (
           p.taskId === q.taskId &&
-          p.goalId === q.goalId &&
+          (p.goalId === q.goalId || (p.pickup && q.pickup)) &&
           p.level === q.level &&
           (p.y === q.y ||
             (p.y != null && q.y != null && Math.abs(p.y - q.y) < 2)) &&
