@@ -71,6 +71,8 @@ try {
   assert.equal(await page.locator(".entry").count(), 3);
   await button("地図を開く").click();
   await page.locator(".pin").first().waitFor();
+  await page.locator(".map-drawer").waitFor();
+  await button("タスク一覧を閉じる").click();
   const image = page.locator("img.leaflet-image-layer");
   if (offline) {
     await page.setViewportSize({ width: 880, height: 660 });
@@ -180,18 +182,47 @@ try {
     assert.equal(await button("2F").getAttribute("aria-pressed"), "true");
     await page.locator('.pin[aria-label*="Shooting Cans"]').waitFor();
     assert.equal(await page.locator('.pin[aria-label*="Debut"]').count(), 0);
+    await button("進行中 3件").click();
+    const drawer = page.locator(".map-drawer");
+    await drawer.waitFor();
+    assert.equal(await drawer.locator(".drawer-task label").count(), 3);
+    const deb = drawer.getByLabel("Debut を出撃対象にする");
+    await deb.uncheck();
+    assert.equal(await drawer.locator(".drawer-task label").count(), 3);
+    await deb.check();
+    await button("タスク一覧を閉じる").click();
+    await nav("タスク");
+    await search.fill("Operation Aquarius");
+    await page.locator(".taskrow").getByText("進行中に").click();
   }
   await nav("出撃プラン");
   if (offline) {
+    const ready = page.locator(".key-status strong");
+    assert.equal(await ready.innerText(), "3");
+    await page.locator(".missing-keys summary").click();
+    await page
+      .locator(".shopping-row")
+      .getByLabel("Dorm room 206 key を所持")
+      .click();
+    assert.equal(await ready.innerText(), "4");
+    await button("全件を選択").click();
+    await page.locator(".missing-keys").waitFor({ state: "detached" });
     const task = page.getByRole("checkbox", { name: "Debut を出撃対象にする" });
     const beacon = page.getByRole("checkbox", { name: /beacon/ }),
-      key = page.getByRole("checkbox", { name: /room/ });
+      key = page.getByRole("checkbox", { name: /Dorm 206/ });
     await key.check();
     await beacon.check();
     await task.uncheck();
     assert((await key.isChecked()) && (await beacon.isChecked()));
     await task.check();
     assert((await key.isChecked()) && !(await beacon.isChecked()));
+    await nav("タスク");
+    await search.fill("Operation Aquarius");
+    await page
+      .locator(".taskrow")
+      .getByRole("button", { name: "完了", exact: true })
+      .click();
+    await nav("出撃プラン");
   }
   await button("レイド結果を記録").click();
   await page.getByRole("dialog", { name: /レイド結果/ }).waitFor();

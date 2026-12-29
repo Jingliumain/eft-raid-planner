@@ -1,5 +1,6 @@
 // Small synthetic records matching the wire format; no downloaded game files.
 const area = "sandbox";
+const dorm206 = "5938603e86f77435642354f4";
 const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
   id: "sample" + i,
   normalizedName: name,
@@ -34,13 +35,38 @@ const item = (id: string, types: string[] = []) => ({
   types,
 });
 const records: Record<string, unknown> = {
-  tasks: { tasks, questItems: {} },
+  tasks: {
+    tasks: [
+      ...tasks,
+      {
+        id: "aquarius",
+        name: "Operation Aquarius",
+        normalizedName: "Operation Aquarius",
+        trader: "vendor",
+        map: area,
+        objectives: [
+          {
+            id: "water",
+            type: "visit",
+            maps: [area],
+            requiredKeys: [[dorm206]],
+          },
+        ],
+      },
+    ],
+    questItems: {},
+  },
   traders: {
     vendor: { id: "vendor", name: "vendor", normalizedName: "Vendor" },
   },
   items: {
     items: {
       room: item("room", ["keys"]),
+      [dorm206]: {
+        ...item(dorm206, ["keys"]),
+        shortName: "Dorm 206",
+        name: "Dorm room 206 key",
+      },
       beacon: item("beacon"),
       ammo: {
         ...item("test-ammo"),
@@ -71,6 +97,7 @@ const records: Record<string, unknown> = {
 const translations: Record<string, unknown> = {
   season: { "example name": "Example Season" },
   maps: { name: "Ground Zero" },
+  items: { "Dorm 206": "Dorm 206", "Dorm room 206 key": "Dorm room 206 key" },
   tasks: {
     goal0:
       "Streets of Tarkov で目的の建物を調べて友人のアパートの場所を確認する",

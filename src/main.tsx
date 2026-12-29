@@ -1,11 +1,4 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  useRef,
-} from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Compass,
@@ -48,6 +41,8 @@ import {
   ancestors,
   settle,
   visibleGoals,
+  goalKeys,
+  haveKey,
   here,
   reconcile,
   orderTasks,
@@ -56,7 +51,6 @@ import {
   type Profile,
   type Mode,
   type Catalog,
-  type Entry,
   type Rank,
   type State,
   type Result,
@@ -83,19 +77,17 @@ import { web, useWebApp, WebSettings, WebStatus } from "./web";
 import { ref as refId, unlocksRef } from "./ref";
 import { withFailedRetreat } from "./failedRetreat";
 import { seasonProgress, withSeasonTasks, winterNews } from "./season";
+import { pages, type Page, Ctx, useStore } from "./store";
+import { withKeyRules } from "./keyRules";
+import {
+  KeyOverview,
+  KeyShopping,
+  KeyCheck,
+  GoalKeys,
+  AccessBadge,
+} from "./Keys";
 import "./style.css";
 
-const pages = [
-  "次の出撃",
-  "タスク",
-  "ストーリー",
-  "出撃プラン",
-  "マップ",
-  "弾薬",
-  "アイテム・鍵",
-  "設定",
-] as const;
-type Page = (typeof pages)[number];
 const icons = [
   Compass,
   ListChecks,
@@ -106,28 +98,6 @@ const icons = [
   KeyRound,
   Gear,
 ];
-type Plan = ReturnType<typeof plans>[number];
-type Store = {
-  p: Profile;
-  c: Catalog;
-  mode: Mode;
-  set: (changes: Partial<Profile>) => void;
-  go: (page: Page, status?: State | "dialogue") => void;
-  ranked: Plan[];
-  plan: Plan;
-  entries: Entry[];
-  choose: (id: string) => void;
-  openTask: (id: string) => void;
-  weapon: string;
-  setWeapon: (w: string) => void;
-  importProgress: (file: File) => Promise<string>;
-  backup: () => void;
-  refresh: () => void;
-  busy: boolean;
-  inspect: (id: string) => void;
-};
-const Ctx = createContext<Store>(null!);
-const useStore = () => useContext(Ctx);
 const num = (n: number) => n.toLocaleString("ja-JP");
 const contains = (text: string, q: string) =>
   q
@@ -177,13 +147,13 @@ function App() {
     [saveError, setSaveError] = useState("");
   const [page, setPage] = useState<Page>("次の出撃"),
     [order, setOrder] = useState<LocationOrder>("default"),
-    [taskFilter, setTaskFilter] = useState(""),
+    [pageFilter, setPageFilter] = useState(""),
     [task, openTask] = useState(""),
     [weapon, setWeapon] = useState(""),
     [item, inspect] = useState("");
-  function go(page: Page, filter?: State | "dialogue") {
+  function go(page: Page, filter?: State | "dialogue" | "鍵") {
     setPage(page);
-    setTaskFilter(filter || "");
+    setPageFilter(filter || "");
     window.scrollTo(0, 0);
   }
   const [importing, setImporting] = useState(false);
@@ -255,8 +225,10 @@ function App() {
   const catalog = useMemo(
     () =>
       rawCatalog &&
-      withFailedRetreat(
-        mode === "pvp-season" ? withSeasonTasks(rawCatalog) : rawCatalog,
+      withKeyRules(
+        withFailedRetreat(
+          mode === "pvp-season" ? withSeasonTasks(rawCatalog) : rawCatalog,
+        ),
       ),
     [rawCatalog, mode],
   );
@@ -516,7 +488,7 @@ function App() {
             <Home />
           ) : page === "タスク" ? (
             <Tasks
-              initial={taskFilter}
+              initial={pageFilter}
               order={order}
               onOrder={(value) => {
                 setOrder(value);
@@ -539,7 +511,7 @@ function App() {
           ) : page === "弾薬" ? (
             <Ammo />
           ) : page === "アイテム・鍵" ? (
-            <Items />
+            <Items initial={pageFilter} />
           ) : (
             <>
               {" "}
@@ -660,7 +632,8 @@ function Controls({ home = false }: { home?: boolean }) {
           >
             {ranked.map((r) => (
               <option value={r.map.id} key={r.map.id}>
-                {r.map.name}　{r.count}件
+                {r.map.name}　{r.candidates.length}件
+                {r.candidates.length > 0 && "・鍵OK " + r.ready.length}
               </option>
             ))}
           </select>
@@ -700,7 +673,7 @@ function Home() {
   const excludedByKeys =
     !ranked[0].count &&
     p.rank === "所持鍵のみ" &&
-    plans(c, { ...p, rank: "同時進行" }).some((r) => r.count);
+    ranked.some((r) => r.candidates.length);
   const emptyReason = !active.length
     ? "進行中のタスクがありません"
     : !active.some((t) => (t.story ? p.story : p.side))
@@ -793,7 +766,9 @@ function Home() {
               <Target size={30} />
               <h3>{emptyReason}</h3>
               {excludedByKeys ? (
-                <button onClick={() => go("アイテム・鍵")}>所持鍵を登録</button>
+                <button onClick={() => go("アイテム・鍵", "鍵")}>
+                  所持鍵を登録
+                </button>
               ) : (
                 <p>
                   {active.length
@@ -826,6 +801,10 @@ function Home() {
                     <small>
                       {r.entries.reduce((n, e) => n + e.goals.length, 0)}{" "}
                       目標　·　{num(r.xp)} XP
+                    </small>
+                    <small className="access-ready">
+                      鍵OK {r.ready.length} / {r.candidates.length}
+                      {r.partial > 0 && "　 一部可 " + r.partial}
                     </small>
                   </div>
                   <strong>{r.count}</strong>
@@ -879,6 +858,7 @@ function Home() {
             <Plus size={15} /> 追加
           </button>
         </div>
+        <KeyOverview />
         <EntryList />
       </div>
       {p.side && (
@@ -959,7 +939,7 @@ function EntryList() {
   const { plan, entries, choose, openTask, p } = useStore();
   return (
     <>
-      {plan.entries.map(({ task: t, goals }) => (
+      {plan.entries.map(({ task: t, goals, access }) => (
         <div className="entry" key={t.id}>
           <label>
             <input
@@ -973,16 +953,27 @@ function EntryList() {
             <button className="link" onClick={() => openTask(t.id)}>
               {t.name} {t.story ? " · ストーリー" : ""}
             </button>
+            {goals.some((o) => goalKeys(o, plan.map.id).length) && (
+              <AccessBadge access={access} />
+            )}
             {goals.map((o) => (
-              <p key={o.id}>
-                {o.text} {o.count > 1 && " · 残り " + remaining(p, t, o)}
-              </p>
+              <React.Fragment key={o.id}>
+                <p className={o.optional ? "optional" : undefined}>
+                  {o.optional && "任意 · "}
+                  {o.text} {o.count > 1 && " · 残り " + remaining(p, t, o)}
+                </p>
+                <GoalKeys goal={o} map={plan.map.id} />
+              </React.Fragment>
             ))}
           </div>
         </div>
       ))}
       {!plan.count && (
-        <p className="hint">このマップで進められる目標はまだありません。</p>
+        <p className="hint">
+          {plan.candidates.length
+            ? "「所持鍵のみ」で絞り込んでいます。"
+            : "このマップで進められる目標はまだありません。"}
+        </p>
       )}
     </>
   );
@@ -1507,6 +1498,7 @@ function Detail({ task: t }: { task: Task }) {
                   </>
                 )}
               </div>
+              {n < o.count && <GoalKeys goal={o} />}
               {!!o.items.length && (
                 <details>
                   <summary>対象アイテム {o.items.length} 件</summary>
@@ -1599,6 +1591,7 @@ function Raid() {
           </button>
         </div>
       </div>
+      <KeyOverview />
       {conflicts.map((s) => (
         <div className="warn" key={s}>
           <AlertTriangle size={16} /> {s}
@@ -1618,13 +1611,19 @@ function Raid() {
             各タスクの指定品のみ。候補から選ぶ場合は「/」、同時装備は「+」で表示します。
           </p>
           {goods.map(([key, v]) => {
+            const isKey =
+              v.kind === "鍵" ||
+              (v.kind === "持込" &&
+                v.ids.length > 0 &&
+                v.ids.every((id) => c.items[id]?.key));
+            const held = isKey ? v.ids.filter((id) => p.keys.includes(id)) : [];
             const display =
               v.kind === "着用"
                 ? v.text
                     ?.split("|")
                     .map((a) => a.split("+").map(name).join(" + "))
                     .join(" / ")
-                : v.text || v.ids.map(name).join(" / ");
+                : v.text || (held.length ? held : v.ids).map(name).join(" / ");
             const k = plan.map.id + key;
             return (
               <div className="goal" key={k}>
@@ -1643,10 +1642,7 @@ function Raid() {
                   <span className="grow">
                     <small>
                       {v.kind}　{v.source.join(" · ")}{" "}
-                      {v.kind === "鍵" &&
-                        (v.ids.some((id) => p.keys.includes(id))
-                          ? " · 所持"
-                          : " · 未登録")}
+                      {isKey && (held.length ? " · 所持" : " · 未所持")}
                     </small>
                     <span className="clamp">{display}</span>
                     {v.n > 1 && <b> × {v.n}</b>}
@@ -1969,18 +1965,35 @@ function Ammo() {
     </div>
   );
 }
-function Items() {
-  const { c, p, inspect, set } = useStore();
+function Items({ initial }: { initial: string }) {
+  const { c, p, inspect } = useStore();
   const [q, setQ] = useState(""),
-    [filter, change] = useState("必要品"),
+    [filter, change] = useState(initial || "必要品"),
     [limit, more] = useState(80);
   const needs = new Map<string, string[]>();
   for (const t of c.tasks.filter((t) => p.status[t.id] === "active")) {
     const note = (id: string, txt: string) =>
       needs.set(id, [...new Set([...(needs.get(id) || []), txt])]);
-    for (const k of t.keys) k.keys.forEach((id) => note(id, t.name));
-    for (const o of visibleGoals(t, p))
-      for (const id of [...o.items, ...o.keys.flat()])
+    for (const o of visibleGoals(t, p)) {
+      if (o.optional) continue;
+      for (const { ids, kind } of goalKeys(o)) {
+        for (const id of ids)
+          if (!haveKey(p, ids) || p.keys.includes(id))
+            note(
+              id,
+              t.name +
+                " · " +
+                kind +
+                (ids.length > 1
+                  ? kind === "納品" && o.count > 1
+                    ? "（候補）"
+                    : "（いずれか1本）"
+                  : "") +
+                (kind === "納品" ? " × " + remaining(p, t, o) : "") +
+                (o.fir ? " · FIR" : ""),
+            );
+      }
+      for (const id of o.items.filter((id) => !c.items[id]?.key))
         note(
           id,
           t.name +
@@ -1989,6 +2002,7 @@ function Items() {
             remaining(p, t, o) +
             (o.items.length > 1 ? "（候補）" : ""),
         );
+    }
   }
   const rows = Object.values(c.items).filter(
     (i) =>
@@ -2001,8 +2015,16 @@ function Items() {
   return (
     <div className="panel">
       <div className="row wrap">
-        <SearchBox q={q} setQ={setQ} placeholder="アイテム名、鍵の名前…" />
-        {["必要品", "鍵", "所持鍵", "すべて"].map((k) => (
+        <SearchBox
+          q={q}
+          setQ={setQ}
+          placeholder={
+            filter === "入手リスト"
+              ? "鍵・マップ・タスク名…"
+              : "アイテム名、鍵の名前…"
+          }
+        />
+        {["必要品", "鍵", "所持鍵", "入手リスト", "すべて"].map((k) => (
           <button
             aria-pressed={filter === k}
             className={filter === k ? "on" : ""}
@@ -2013,41 +2035,31 @@ function Items() {
           </button>
         ))}
       </div>
-      <p className="hint">
-        {rows.length}{" "}
-        件　必要品には進行中のタスクの回収・納品候補も含みます。所持鍵は出撃先の絞り込みに使用します。
-      </p>
-      {rows.slice(0, limit).map((i) => (
-        <div className="line between" key={i.id}>
-          <div>
-            <button className="link" onClick={() => inspect(i.id)}>
-              {i.name}
-            </button>
-            <small>
-              {i.en}　{needs.get(i.id)?.join(" / ")}
-            </small>
-          </div>
-          {i.key && (
-            <label className="check">
-              <input
-                type="checkbox"
-                aria-label={i.name + " を所持"}
-                checked={p.keys.includes(i.id)}
-                onChange={() =>
-                  set({
-                    keys: p.keys.includes(i.id)
-                      ? p.keys.filter((id) => id !== i.id)
-                      : [...p.keys, i.id],
-                  })
-                }
-              />
-              所持
-            </label>
+      {filter === "入手リスト" ? (
+        <KeyShopping query={q} />
+      ) : (
+        <>
+          <p className="hint">
+            {rows.length} 件　所持鍵 {p.keys.length}{" "}
+            種類。「所持」にチェックを入れると、次の出撃とマップの件数に反映されます。今後必要な鍵は「入手リスト」で確認できます。
+          </p>
+          {rows.slice(0, limit).map((i) => (
+            <div className="line between" key={i.id}>
+              <div>
+                <button className="link" onClick={() => inspect(i.id)}>
+                  {i.name}
+                </button>
+                <small>
+                  {i.en}　{needs.get(i.id)?.join(" / ")}
+                </small>
+              </div>
+              {i.key && <KeyCheck id={i.id} />}
+            </div>
+          ))}
+          {limit < rows.length && (
+            <button onClick={() => more(limit + 80)}>さらに表示</button>
           )}
-        </div>
-      ))}
-      {limit < rows.length && (
-        <button onClick={() => more(limit + 80)}>さらに表示</button>
+        </>
       )}
     </div>
   );
@@ -2058,13 +2070,12 @@ function ItemPanel({ id }: { id: string }) {
     related = c.tasks.filter(
       (t) =>
         !t.story &&
-        (t.keys.some((k) => k.keys.includes(id)) ||
-          t.objectives.some(
-            (o) =>
-              o.items.includes(id) ||
-              o.weapons.includes(id) ||
-              o.keys.flat().includes(id),
-          )),
+        t.objectives.some(
+          (o) =>
+            o.items.includes(id) ||
+            o.weapons.includes(id) ||
+            goalKeys(o).some((g) => g.ids.includes(id)),
+        ),
     );
   return (
     <>
@@ -2072,6 +2083,7 @@ function ItemPanel({ id }: { id: string }) {
         {item.en}　{item.price ? num(item.price) + " ₽（24h平均）" : ""}
       </p>
       <div className="row">
+        {item.key && <KeyCheck id={id} />}
         {item.wiki && (
           <button onClick={() => external(item.wiki)}>英語 Wiki</button>
         )}
@@ -2328,7 +2340,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.12" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.13" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

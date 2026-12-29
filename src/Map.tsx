@@ -7,7 +7,15 @@ import { layoutExitLabels } from "./exitLabels";
 import { external } from "./data";
 import { exitDetails } from "./extracts";
 import { restrictedExits, untarSeason } from "./season";
-import { type Entry, type Area, type Catalog, type Point } from "./model";
+import {
+  type Entry,
+  type Area,
+  type Catalog,
+  type Point,
+  remaining,
+} from "./model";
+import { useStore } from "./store";
+import { AccessBadge, GoalKeys } from "./Keys";
 import {
   ExternalLink,
   LocateFixed,
@@ -15,6 +23,8 @@ import {
   ArrowUpRight,
   Maximize,
   Minimize,
+  ListChecks,
+  X,
 } from "lucide-react";
 
 type Exit = ReturnType<typeof exitDetails>[number];
@@ -108,6 +118,30 @@ export function MapView({
   const atlas = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   const [compare, setCompare] = useState(false);
+  const { plan, p, choose } = useStore();
+  const [tasksOpen, setTasksOpen] = useState(
+    () =>
+      !compact &&
+      plan.candidates.length > 0 &&
+      window.matchMedia("(min-width: 1280px)").matches,
+  );
+  const openTasks = useRef<HTMLButtonElement>(null);
+  const closeTasks = useRef<HTMLButtonElement>(null);
+  function dismissTasks() {
+    setTasksOpen(false);
+    requestAnimationFrame(() =>
+      openTasks.current?.focus({ preventScroll: true }),
+    );
+  }
+  useEffect(() => {
+    if (!tasksOpen) return;
+    closeTasks.current?.focus({ preventScroll: true });
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismissTasks();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [tasksOpen]);
   const [frame, setFrame] = useState<L.LatLngBounds>();
   const g = area.geometry;
   const levels = useMemo(() => floors(g), [g]);
@@ -600,6 +634,13 @@ export function MapView({
     setFloor(id);
     filterPins.current(id, number);
   }
+  const otherTasks = tasksOpen
+    ? c.tasks.filter(
+        (t) =>
+          p.status[t.id] === "active" &&
+          !plan.candidates.some((e) => e.task.id === t.id),
+      )
+    : [];
   return (
     <div className={"mapwrap " + (compact ? "small" : "")}>
       {!compact && (
@@ -655,12 +696,129 @@ export function MapView({
           </p>
         )}
       <div className="atlas" ref={atlas}>
+        {!compact && tasksOpen && (
+          <section
+            className="map-drawer"
+            id="active-quests"
+            aria-label="進行中のタスク"
+          >
+            <div className="drawer-heading between">
+              <div>
+                <h2>
+                  <ListChecks size={16} />
+                  進行中　{plan.candidates.length}件
+                </h2>
+                <small>
+                  {area.name} · 鍵OK {plan.ready.length}件 · 選択{" "}
+                  {entries.length}件
+                </small>
+              </div>
+              <button
+                ref={closeTasks}
+                aria-label="タスク一覧を閉じる"
+                onClick={dismissTasks}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <div className="drawer-body" key={area.id}>
+              <p className="hint">
+                {plan.candidates.length
+                  ? "チェックで出撃対象を変更できます。番号を押すと地点を拡大します。"
+                  : "このマップに対象の目標はありません。"}
+              </p>
+              {plan.candidates.map(({ task, goals, access }) => {
+                const index = entries.findIndex((e) => e.task.id === task.id);
+                const filtered = p.rank === "所持鍵のみ" && access !== "ready";
+                return (
+                  <div className="drawer-task" key={task.id}>
+                    <label className="row">
+                      <input
+                        type="checkbox"
+                        aria-label={task.name + " を出撃対象にする"}
+                        disabled={filtered}
+                        checked={index >= 0}
+                        onChange={() => choose(task.id)}
+                      />
+                      <b className="grow">{task.name}</b>
+                      <AccessBadge access={access} />
+                    </label>
+                    {filtered && <small>「所持鍵のみ」で対象外</small>}
+                    {goals.map((o) => (
+                      <div className="drawer-goal" key={o.id}>
+                        {o.optional && "任意 · "}
+                        {o.text}
+                        {o.count > 1 && " · 残り " + remaining(p, task, o)}
+                        <GoalKeys goal={o} map={area.id} />
+                        <div className="drawer-pins">
+                          {data.map(
+                            (pin, i) =>
+                              pin.index === index &&
+                              pin.goalId === o.id && (
+                                <button
+                                  key={i}
+                                  aria-label={task.name + " · 地点" + (i + 1)}
+                                  style={{
+                                    background: colors[index % colors.length],
+                                  }}
+                                  onClick={(e) => {
+                                    const drawer =
+                                      e.currentTarget.closest(".map-drawer")!;
+                                    if (
+                                      getComputedStyle(drawer).position ===
+                                      "absolute"
+                                    )
+                                      dismissTasks();
+                                    focusPoint(pin, i + 1);
+                                  }}
+                                >
+                                  {i + 1}
+                                  {pin.level &&
+                                    " · " +
+                                      (levels.find((f) => f.id === pin.level)
+                                        ?.label || "")}
+                                </button>
+                              ),
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+              {!!otherTasks.length && (
+                <details>
+                  <summary>その他の進行中　{otherTasks.length}件</summary>
+                  {otherTasks.map((t) => (
+                    <div className="drawer-task" key={t.id}>
+                      {t.name}
+                    </div>
+                  ))}
+                </details>
+              )}
+            </div>
+          </section>
+        )}
         <div
           className="surface"
           data-names={(names && exits) || undefined}
           data-floor={floor || undefined}
         >
           <div ref={ref} className="mapcanvas" />
+          {!compact && (
+            <button
+              className="task-toggle"
+              ref={openTasks}
+              aria-controls={tasksOpen ? "active-quests" : undefined}
+              aria-expanded={tasksOpen}
+              onClick={() => {
+                setCompare(false);
+                setTasksOpen(!tasksOpen);
+              }}
+            >
+              <ListChecks size={16} /> 進行中 {plan.candidates.length}件
+            </button>
+          )}
           <button
             aria-label="全体表示"
             className="fit"
@@ -691,7 +849,10 @@ export function MapView({
             <button
               className="compare-toggle"
               aria-pressed={compare}
-              onClick={() => setCompare(!compare)}
+              onClick={() => {
+                setTasksOpen(false);
+                setCompare(!compare);
+              }}
             >
               <Layers size={15} />
               階別図

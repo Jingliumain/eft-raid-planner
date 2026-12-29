@@ -97,6 +97,7 @@ try {
     assert.deepEqual(await locations(), [
       "Ground Zero",
       "Ground Zero",
+      "Ground Zero",
       "任意のマップ",
     ]);
     await button("場所の降順").click();

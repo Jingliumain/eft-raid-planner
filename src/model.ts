@@ -67,6 +67,9 @@ export type Objective = {
   items: string[];
   fir: boolean;
   keys: string[][];
+  keyHint?: { ids: string[]; why: string };
+  keyRoutes?: Record<string, string[]>;
+  keyItem?: boolean;
   weapons: string[];
   wear: string[][];
   mods: string[][];
@@ -382,6 +385,81 @@ export function here(t: Task, p: Profile, m: string) {
   );
 }
 export type Entry = { task: Task; goals: Objective[] };
+type KeyUse = { ids: string[]; kind: "解錠" | "設置" | "納品" };
+// Each row is required. Inside a row, any one key is sufficient.
+export function goalKeys(o: Objective, map?: string): KeyUse[] {
+  if (o.optional) return [];
+  const routes = o.keyRoutes;
+  const groups = routes
+    ? [map ? routes[map] || [] : Object.values(routes).flat()]
+    : o.keys;
+  const uses: KeyUse[] = groups
+    .filter((ids) => ids.length)
+    .map((ids) => ({ ids, kind: "解錠" }));
+  if (o.keyItem && (o.type === "plantItem" || !map))
+    uses.push({ ids: o.items, kind: o.type === "plantItem" ? "設置" : "納品" });
+  return uses;
+}
+export function haveKey(p: Profile, ids: string[]) {
+  return ids.some((id) => p.keys.includes(id));
+}
+export function keyAccess(
+  goals: Objective[],
+  p: Profile,
+  map: string,
+): "ready" | "partial" | "blocked" {
+  const missing = (o: Objective) =>
+    goalKeys(o, map).some((k) => !haveKey(p, k.ids));
+  if (!goals.some(missing)) return "ready";
+  // A generic survival step or an optional key pickup alone doesn't
+  // constitute a second, independently accessible objective.
+  return goals.some((o) => !o.optional && o.type !== "extract" && !missing(o))
+    ? "partial"
+    : "blocked";
+}
+export function missingKeys(entries: Entry[], p: Profile, map?: string) {
+  const groups = new Map<
+    string,
+    {
+      ids: string[];
+      uses: { task: Task; goal: Objective; kind: KeyUse["kind"] }[];
+    }
+  >();
+  for (const { task, goals } of entries) {
+    for (const goal of goals) {
+      for (const { ids, kind } of goalKeys(goal, map)) {
+        if (haveKey(p, ids)) continue;
+        const key = [...ids].sort().join("+");
+        const group = groups.get(key) ?? { ids, uses: [] };
+        if (!group.uses.some((u) => u.task === task && u.kind === kind))
+          group.uses.push({ task, goal, kind });
+        groups.set(key, group);
+      }
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.uses.length - a.uses.length);
+}
+export function keyShopping(c: Catalog, p: Profile) {
+  const active: Entry[] = [],
+    future: Entry[] = [];
+  for (const task of c.tasks) {
+    const status = p.status[task.id];
+    if (status === "complete" || status === "failed") continue;
+    if (
+      status !== "active" &&
+      ((task.faction !== "Any" && task.faction !== p.faction) ||
+        task.excludes.some((id) => p.status[id] === "complete"))
+    )
+      continue;
+    const current = status === "active" ? visibleGoals(task, p) : [];
+    if (current.length) active.push({ task, goals: current });
+    const rest = task.objectives.filter(
+      (o) => remaining(p, task, o) > 0 && !current.includes(o),
+    );
+    if (rest.length) future.push({ task, goals: rest });
+  }
+  return { active: missingKeys(active, p), future: missingKeys(future, p) };
+}
 export function pack(entries: Entry[], p: Profile, map: string) {
   const goods = new Map<
     string,
@@ -411,12 +489,10 @@ export function pack(entries: Entry[], p: Profile, map: string) {
     });
   };
   for (const { task: t, goals } of entries) {
-    for (const k of t.keys.filter((k) => k.map === map))
-      for (const id of k.keys)
-        if (!t.objectives.some((o) => o.keys.flat().includes(id)))
-          add(t, "鍵", [id]);
     for (const o of goals) {
-      for (const ids of o.keys) add(t, "鍵", ids);
+      if (o.optional || !remaining(p, t, o)) continue;
+      for (const { ids, kind } of goalKeys(o, map))
+        if (kind === "解錠") add(t, "鍵", ids);
       if (o.need) add(t, "指定品", [], 1, o.type === "plantItem", o.need);
       const n = remaining(p, t, o);
       if (["plantItem", "plantQuestItem", "mark", "useItem"].includes(o.type))
@@ -480,16 +556,13 @@ export function plans(c: Catalog, p: Profile) {
   return c.maps
     .filter((m) => validArea(p, m))
     .map((map) => {
-      let entries = valid
+      const candidates = valid
         .map((task) => ({ task, goals: here(task, p, map.id) }))
-        .filter((e) => e.goals.length);
-      if (p.rank === "所持鍵のみ")
-        entries = entries.filter((e) =>
-          pack([e], p, map.id).goods.every(
-            ([, v]) =>
-              v.kind !== "鍵" || v.ids.some((id) => p.keys.includes(id)),
-          ),
-        );
+        .filter((e) => e.goals.some((o) => !o.optional))
+        .map((e) => ({ ...e, access: keyAccess(e.goals, p, map.id) }));
+      const ready = candidates.filter((e) => e.access === "ready");
+      const partial = candidates.filter((e) => e.access === "partial").length;
+      const entries = p.rank === "所持鍵のみ" ? ready : candidates;
       const finishable = new Set(
         entries
           .filter(
@@ -529,7 +602,17 @@ export function plans(c: Catalog, p: Profile) {
         後続解放: unlock,
         所持鍵のみ: count,
       }[p.rank];
-      return { map, entries, xp, unlock, score, count };
+      return {
+        map,
+        entries,
+        candidates,
+        ready,
+        partial,
+        xp,
+        unlock,
+        score,
+        count,
+      };
     })
     .sort(
       (a, b) =>
@@ -580,7 +663,7 @@ export function reconcile(
   const chosen =
     next.chosen?.filter((id) => area.entries.some((e) => e.task.id === id)) ??
     null;
-  const quantities = (
+  const packedGoods = (
     entries: Entry[],
     profile: Profile,
     selection: string[] | null,
@@ -591,14 +674,20 @@ export function reconcile(
     return new Map(
       pack(selected, profile, area.map.id).goods.map(([k, v]) => [
         area.map.id + k,
-        v.n,
+        v,
       ]),
     );
   };
-  const oldCounts = quantities(old.entries, previous, previous.chosen);
-  const newCounts = quantities(area.entries, next, chosen);
-  const packed = next.packed.filter(
-    (k) => newCounts.has(k) && newCounts.get(k)! <= (oldCounts.get(k) ?? 0),
-  );
+  const oldGoods = packedGoods(old.entries, previous, previous.chosen);
+  const newGoods = packedGoods(area.entries, next, chosen);
+  const packed = next.packed.filter((k) => {
+    const item = newGoods.get(k);
+    if (!item || item.n > (oldGoods.get(k)?.n ?? 0)) return false;
+    if (item.kind !== "鍵" && item.kind !== "持込") return true;
+    // Losing a checked key invalidates the packing check, even with a spare alternative.
+    return !item.ids.some(
+      (id) => previous.keys.includes(id) && !next.keys.includes(id),
+    );
+  });
   return { ...next, map: area.map.id, chosen, packed };
 }
