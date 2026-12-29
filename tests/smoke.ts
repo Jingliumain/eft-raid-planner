@@ -242,12 +242,34 @@ try {
     const task = page.getByRole("checkbox", { name: "Debut を出撃対象にする" });
     const beacon = page.getByRole("checkbox", { name: /beacon/ }),
       key = page.getByRole("checkbox", { name: /Dorm 206/ });
+    const bring = page.getByRole("region", { name: "持っていくアイテム" });
+    const collect = page.getByRole("region", {
+      name: "現地で回収するアイテム",
+    });
+    const journal = collect.getByRole("checkbox", { name: /journal/ });
+    assert.doesNotMatch(await bring.innerText(), /journal/);
+    assert.doesNotMatch(await collect.innerText(), /beacon|Dorm 206/);
+    assert.equal(await collect.locator(".list-count").innerText(), "0 / 1");
+    await journal.check();
+    assert.equal(await collect.locator(".list-count").innerText(), "1 / 1");
     await key.check();
     await beacon.check();
     await task.uncheck();
     assert((await key.isChecked()) && (await beacon.isChecked()));
     await task.check();
     assert((await key.isChecked()) && !(await beacon.isChecked()));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await bring.getByRole("button", { name: /チェックをリセット/ }).click();
+    assert(!(await key.isChecked()) && (await journal.isChecked()));
+    await key.check();
+    await collect.getByRole("button", { name: /チェックをリセット/ }).click();
+    assert((await key.isChecked()) && !(await journal.isChecked()));
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.setViewportSize({ width: 1330, height: 880 });
     await nav("タスク");
     await search.fill("Operation Aquarius");
     await page

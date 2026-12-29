@@ -70,6 +70,7 @@ import {
   type Archive,
 } from "./data";
 import { MapView } from "./Map";
+import { RaidSupplies } from "./Supplies";
 import {
   seasonCopy,
   saveQueue,
@@ -1598,10 +1599,9 @@ function Detail({ task: t }: { task: Task }) {
   );
 }
 function Raid() {
-  const { p, c, entries, plan, set, go, setWeapon } = useStore();
+  const { p, entries, plan, go } = useStore();
   const { goods, conflicts, guns } = pack(entries, p, plan.map.id);
   const [finish, showFinish] = useState(false);
-  const name = (id: string) => c.items[id]?.short || id;
   return (
     <>
       <Controls />
@@ -1634,87 +1634,7 @@ function Raid() {
           <EntryList />
           <button onClick={() => go("タスク")}>タスク管理へ</button>
         </div>
-        <div className="panel">
-          <h2>
-            <Backpack /> 必須品と条件
-          </h2>
-          <p className="hint">
-            各タスクの指定品のみ。候補から選ぶ場合は「/」、同時装備は「+」で表示します。
-          </p>
-          {goods.map(([key, v]) => {
-            const isKey =
-              v.kind === "鍵" ||
-              (v.kind === "持込" &&
-                v.ids.length > 0 &&
-                v.ids.every((id) => c.items[id]?.key));
-            const held = isKey ? v.ids.filter((id) => p.keys.includes(id)) : [];
-            const display =
-              v.kind === "着用"
-                ? v.text
-                    ?.split("|")
-                    .map((a) => a.split("+").map(name).join(" + "))
-                    .join(" / ")
-                : v.text || (held.length ? held : v.ids).map(name).join(" / ");
-            const k = plan.map.id + key;
-            return (
-              <div className="goal" key={k}>
-                <label className="row">
-                  <input
-                    type="checkbox"
-                    checked={p.packed.includes(k)}
-                    onChange={() =>
-                      set({
-                        packed: p.packed.includes(k)
-                          ? p.packed.filter((a) => a !== k)
-                          : [...p.packed, k],
-                      })
-                    }
-                  />
-                  <span className="grow">
-                    <small>
-                      {v.kind}　{v.source.join(" · ")}{" "}
-                      {isKey && (held.length ? " · 所持" : " · 未所持")}
-                    </small>
-                    <span className="clamp">{display}</span>
-                    {v.n > 1 && <b> × {v.n}</b>}
-                  </span>
-                </label>
-                {(display || "").length > 85 && (
-                  <details>
-                    <summary>条件を全て表示</summary>
-                    <p>{display}</p>
-                  </details>
-                )}
-                {v.kind === "武器" && (
-                  <select
-                    aria-label="武器別の弾薬"
-                    value=""
-                    onChange={(e) => {
-                      setWeapon(e.target.value);
-                      go("弾薬");
-                    }}
-                  >
-                    <option value="">対応する弾を見る…</option>
-                    {v.ids.map((id) => (
-                      <option value={id} key={id}>
-                        {name(id)}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            );
-          })}
-          {!goods.length && (
-            <p className="hint">取得したデータに必須品の指定はありません。</p>
-          )}
-          {guns && guns.length > 0 && (
-            <p className="hint">共通武器候補　{guns.map(name).join(" / ")}</p>
-          )}
-          <button onClick={() => set({ packed: [] })}>
-            チェックをリセット
-          </button>
-        </div>
+        <RaidSupplies goods={goods} guns={guns} />
       </div>
       {finish && (
         <Modal title="レイド結果" close={() => showFinish(false)}>
@@ -2372,7 +2292,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.16" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.17" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

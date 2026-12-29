@@ -34,6 +34,7 @@ const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
           {
             id: "documents",
             type: "findQuestItem",
+            questItem: "journal",
             description: "documents",
             maps: [area],
             possibleLocations: [
@@ -78,7 +79,7 @@ const records: Record<string, unknown> = {
         ],
       },
     ],
-    questItems: {},
+    questItems: { journal: item("journal") },
   },
   traders: {
     vendor: { id: "vendor", name: "vendor", normalizedName: "Vendor" },

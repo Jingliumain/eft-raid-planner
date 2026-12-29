@@ -299,6 +299,66 @@ header input[type="number"] {
 .panel > .goal + .goal {
   margin-top: 0;
 }
+.raid-supplies {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+.raid-list {
+  container-type: inline-size;
+  --accent: var(--gold);
+}
+.raid-list.collect {
+  --accent: var(--mint);
+}
+.raid-list.conditions {
+  --accent: #accdea;
+}
+.raid-list h2 svg,
+.raid-list .list-count,
+.raid-list .fir {
+  color: var(--accent);
+}
+.list-heading h2 svg {
+  flex: none;
+}
+.list-heading .row {
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.list-count {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.list-heading button {
+  padding: 7px 9px;
+  gap: 5px;
+  font-size: 12px;
+}
+.raid-list .goal label {
+  cursor: pointer;
+  flex-wrap: nowrap;
+}
+.raid-list input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.raid-list .fir {
+  margin-right: 8px;
+}
+.raid-list .goal:last-child {
+  padding-bottom: 0;
+}
+@container (max-width: 390px) {
+  .list-heading button span {
+    display: none;
+  }
+  .list-heading h2 {
+    font-size: 15px;
+    gap: 6px;
+  }
+}
 .welcome {
   background: linear-gradient(108deg, #30291f, #1b2024 85%);
   border-color: #56442e;

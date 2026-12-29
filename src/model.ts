@@ -545,25 +545,51 @@ export function keyShopping(c: Catalog, p: Profile) {
     ),
   };
 }
+// These labels are also part of the saved checklist keys. Keep the grouping
+// independent of the task order and of any existing preparation checks.
+const supplySections = {
+  鍵: "bring",
+  指定品: "bring",
+  持込: "bring",
+  武器: "bring",
+  パーツ: "bring",
+  着用: "bring",
+  現地回収: "collect",
+  "現地 FIR": "collect",
+  時間: "conditions",
+  装備禁止: "conditions",
+} as const;
+type SupplyKind = keyof typeof supplySections;
+export type SupplySection = (typeof supplySections)[SupplyKind];
+
 export function pack(entries: Entry[], p: Profile, map: string) {
   const goods = new Map<
     string,
-    { kind: string; ids: string[]; n: number; source: string[]; text?: string }
+    {
+      kind: SupplyKind;
+      ids: string[];
+      n: number;
+      source: string[];
+      text?: string;
+    }
   >();
   const conflicts = new Set<string>();
+  const outfits: string[][][] = [];
   let guns: string[] | undefined,
     hours: number[] | undefined,
     avoid = new Set<string>();
   const add = (
     task: Task,
-    kind: string,
+    kind: SupplyKind,
     ids: string[],
     n = 1,
     sum = false,
     text?: string,
+    savedText = text,
   ) => {
     if (!ids.length && !text) return;
-    const key = kind + "|" + [...ids].sort().join("+") + "|" + (text || "");
+    const key =
+      kind + "|" + [...ids].sort().join("+") + "|" + (savedText || "");
     const prev = goods.get(key);
     goods.set(key, {
       kind,
@@ -574,16 +600,41 @@ export function pack(entries: Entry[], p: Profile, map: string) {
     });
   };
   for (const { task: t, goals } of entries) {
+    // A quest item can be found and placed on this same map (Hobby Club).
+    // Only the quantity that cannot be collected here has to come from home.
+    const pickups = new Map<string, number>();
+    for (const o of goals) {
+      if (!o.optional && o.type === "findQuestItem" && o.items.length === 1) {
+        const [id] = o.items;
+        pickups.set(id, (pickups.get(id) || 0) + remaining(p, t, o));
+      }
+    }
     for (const o of goals) {
       if (o.optional || !remaining(p, t, o)) continue;
       for (const { ids, kind } of goalKeys(o, map))
         if (kind === "解錠") add(t, "鍵", ids);
       if (o.need) add(t, "指定品", [], 1, o.type === "plantItem", o.need);
       const n = remaining(p, t, o);
-      if (["plantItem", "plantQuestItem", "mark", "useItem"].includes(o.type))
-        add(t, "持込", o.items, n, true);
-      if (o.type.startsWith("find"))
-        add(t, o.fir ? "現地 FIR" : "現地回収", o.items, n, true);
+      if (["plantItem", "plantQuestItem", "mark", "useItem"].includes(o.type)) {
+        const [id] = o.items;
+        const available =
+          o.type === "plantQuestItem" && o.items.length === 1
+            ? pickups.get(id) || 0
+            : 0;
+        if (available) pickups.set(id, Math.max(0, available - n));
+        if (n > available) add(t, "持込", o.items, n - available, true);
+      }
+      if (o.type.startsWith("find")) {
+        // Some early quests have a pickup description but no published item ID.
+        add(
+          t,
+          o.fir ? "現地 FIR" : "現地回収",
+          o.items,
+          n,
+          true,
+          t.announced && !o.items.length ? o.text || o.en : undefined,
+        );
+      }
       if (o.weapons.length) {
         add(t, "武器", o.weapons);
         guns =
@@ -593,13 +644,25 @@ export function pack(entries: Entry[], p: Profile, map: string) {
       }
       for (const group of o.mods) add(t, "パーツ", group);
       if (o.wear.length) {
+        // These objectives explicitly require both pieces, even when the
+        // catalog lists the two items as separate alternatives.
+        const wear =
+          (t.en === "Dandies" || t.en === "The Good Times - Part 1") &&
+          o.wear.length === 2 &&
+          o.wear.every((group) => group.length === 1)
+            ? [o.wear.flat()]
+            : o.wear;
+        outfits.push(wear);
+        // Keep existing checks keyed to the original catalog grouping.
+        const original = o.wear.map((group) => group.join("+")).join("|");
         add(
           t,
           "着用",
           [],
           1,
           false,
-          o.wear.map((group) => group.join("+")).join("|"),
+          wear === o.wear ? original : wear[0].join("+"),
+          original,
         );
       }
       if (o.avoid.length) {
@@ -625,12 +688,22 @@ export function pack(entries: Entry[], p: Profile, map: string) {
   if (guns && !guns.length)
     conflicts.add("全目標に共通の指定武器なし。持ち替えが必要です");
   if (hours && !hours.length) conflicts.add("指定時間帯が重なりません");
-  for (const { goals } of entries)
-    for (const o of goals)
-      if (o.wear.length && o.wear.every((g) => g.some((id) => avoid.has(id))))
-        conflicts.add("着用必須の装備と禁止条件が重なります");
+  for (const wear of outfits)
+    if (wear.every((g) => g.some((id) => avoid.has(id))))
+      conflicts.add("着用必須の装備と禁止条件が重なります");
   return { goods: [...goods.entries()], conflicts: [...conflicts], guns };
 }
+
+export function splitSupplies(goods: ReturnType<typeof pack>["goods"]) {
+  const sections: Record<SupplySection, typeof goods> = {
+    bring: [],
+    collect: [],
+    conditions: [],
+  };
+  for (const row of goods) sections[supplySections[row[1].kind]].push(row);
+  return sections;
+}
+
 export function plans(c: Catalog, p: Profile) {
   const valid = c.tasks.filter(
     (t) => (t.story ? p.story : p.side) && p.status[t.id] === "active",

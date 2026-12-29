@@ -11,6 +11,7 @@ import {
   mark,
   gate,
   pack,
+  splitSupplies,
   plans,
   settle,
   uid,
@@ -164,6 +165,92 @@ test("unique keys, consumed item totals, conflicts, owned keys only", () => {
   assert.equal(plans(catalog(t), p)[0].count, 0);
   p.keys.push("key");
   assert.equal(plans(catalog(t), p)[0].count, 1);
+});
+test("separate carry items, pickups and raid restrictions without changing saved check keys", () => {
+  const goals = [
+    goal("get", {
+      type: "findQuestItem",
+      items: ["journal"],
+      keys: [["office"]],
+    }),
+    goal("place", { type: "plantQuestItem", items: ["letter"] }),
+    goal("collect", { type: "findItem", items: ["wire"], fir: true, count: 3 }),
+    goal("early", { type: "findQuestItem", text: "報告書を回収する" }),
+    goal("fight", {
+      type: "shoot",
+      weapons: ["rifle"],
+      mods: [["scope"]],
+      wear: [["hat"]],
+      avoid: ["vest"],
+      hours: [8, 9],
+    }),
+    goal("story", { type: "story", need: "Toolset" }),
+    goal("extra", { type: "findItem", items: ["optional"], optional: true }),
+    goal("done", { type: "findItem", items: ["already"] }),
+  ];
+  const t = task("demo", { announced: true, objectives: goals });
+  const p = fresh();
+  p.progress = { "demo/collect": 1, "demo/done": 1 };
+  const { goods } = pack([{ task: t, goals }], p, "a");
+  const { bring, collect, conditions } = splitSupplies(goods);
+  assert.deepEqual(
+    bring.map(([, v]) => v.kind),
+    ["鍵", "持込", "武器", "パーツ", "着用", "指定品"],
+  );
+  assert.equal(bring[1][0], "持込|letter|");
+  assert.deepEqual(
+    collect.map(([key, v]) => [key, v.n]),
+    [
+      ["現地回収|journal|", 1],
+      ["現地 FIR|wire|", 2],
+      ["現地回収||報告書を回収する", 1],
+    ],
+  );
+  assert.deepEqual(
+    conditions.map(([, v]) => v.kind),
+    ["装備禁止", "時間"],
+  );
+  assert.equal(bring.length + collect.length + conditions.length, goods.length);
+  assert.deepEqual(splitSupplies([]), {
+    bring: [],
+    collect: [],
+    conditions: [],
+  });
+});
+test("collect a quest item on site before preparing to place it, within the same task only", () => {
+  const stash = goal("stash", { type: "plantQuestItem", items: ["cover"] });
+  const find = goal("find", { type: "findQuestItem", items: ["cover"] });
+  const t = task("Hobby Club", { objectives: [stash, find] });
+  const p = fresh();
+  const lists = (entries: { task: Task; goals: Objective[] }[]) =>
+    splitSupplies(pack(entries, p, "a").goods);
+  const both = [{ task: t, goals: [stash, find] }];
+  assert.deepEqual(lists(both).bring, []);
+  assert.equal(lists(both).collect.length, 1);
+  assert.equal(
+    lists([...both, { task: task("other"), goals: [stash] }]).bring[0][1].n,
+    1,
+  );
+  assert.equal(lists([{ task: t, goals: [stash] }]).bring.length, 1);
+  p.progress[uid(t, find)] = 1;
+  assert.deepEqual(lists(both).collect, []);
+  assert.equal(lists(both).bring[0][0], "持込|cover|");
+});
+test("required outfit pairs stay together, other gear alternatives stay separate", () => {
+  const goals = [
+    goal("wear", { wear: [["a"], ["b"]] }),
+    goal("avoid", { avoid: ["b"] }),
+  ];
+  for (const title of ["Dandies", "The Good Times - Part 1", "Other"]) {
+    const { goods, conflicts } = pack(
+      [{ task: task(title), goals }],
+      fresh(),
+      "a",
+    );
+    assert.equal(goods[0][0], "着用||a|b");
+    assert.equal(goods[0][1].text, title === "Other" ? "a|b" : "a+b");
+    assert.equal(conflicts.length, title === "Other" ? 0 : 1);
+  }
 });
 test("raid results do not count lost quest items or automatically turn in tasks", () => {
   const goals = [
