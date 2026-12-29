@@ -187,9 +187,17 @@ try {
     await drawer.waitFor();
     assert.equal(await drawer.locator(".drawer-task label").count(), 3);
     const deb = drawer.getByLabel("Debut を出撃対象にする");
+    const drawerChecks = drawer.locator(".drawer-task label input");
+    const order = () =>
+      drawerChecks.evaluateAll((nodes) =>
+        nodes.map((n) => n.getAttribute("aria-label")),
+      );
+    const before = await order();
     await deb.uncheck();
-    assert.equal(await drawer.locator(".drawer-task label").count(), 3);
+    assert.deepEqual(await order(), [before[0], before[2], before[1]]);
+    assert.equal(await drawerChecks.last().isChecked(), false);
     await deb.check();
+    assert.deepEqual(await order(), before);
     await button("タスク一覧を閉じる").click();
     await nav("タスク");
     await search.fill("Operation Aquarius");

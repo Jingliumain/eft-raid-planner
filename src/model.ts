@@ -67,6 +67,7 @@ export type Objective = {
   items: string[];
   fir: boolean;
   keys: string[][];
+  keyCondition?: string;
   keyHint?: { ids: string[]; why: string };
   keyRoutes?: Record<string, string[]>;
   keyItem?: boolean;
@@ -385,8 +386,8 @@ export function here(t: Task, p: Profile, m: string) {
   );
 }
 export type Entry = { task: Task; goals: Objective[] };
-type KeyUse = { ids: string[]; kind: "解錠" | "設置" | "納品" };
-// Each row is required. Inside a row, any one key is sufficient.
+type KeyUse = { ids: string[]; kind: "解錠" | "設置" | "納品" | "場所次第" };
+// Each row describes a use. Inside a row, any one key is sufficient.
 export function goalKeys(o: Objective, map?: string): KeyUse[] {
   if (o.optional) return [];
   const routes = o.keyRoutes;
@@ -395,7 +396,7 @@ export function goalKeys(o: Objective, map?: string): KeyUse[] {
     : o.keys;
   const uses: KeyUse[] = groups
     .filter((ids) => ids.length)
-    .map((ids) => ({ ids, kind: "解錠" }));
+    .map((ids) => ({ ids, kind: o.keyCondition ? "場所次第" : "解錠" }));
   if (o.keyItem && (o.type === "plantItem" || !map))
     uses.push({ ids: o.items, kind: o.type === "plantItem" ? "設置" : "納品" });
   return uses;
@@ -407,17 +408,27 @@ export function keyAccess(
   goals: Objective[],
   p: Profile,
   map: string,
-): "ready" | "partial" | "blocked" {
-  const missing = (o: Objective) =>
-    goalKeys(o, map).some((k) => !haveKey(p, k.ids));
-  if (!goals.some(missing)) return "ready";
+): "ready" | "conditional" | "partial" | "blocked" {
+  const missing = goals.map((o) =>
+    goalKeys(o, map).filter((k) => !haveKey(p, k.ids)),
+  );
+  if (!missing.some((keys) => keys.length)) return "ready";
+  if (missing.every((keys) => keys.every((k) => k.kind === "場所次第")))
+    return "conditional";
   // A generic survival step or an optional key pickup alone doesn't
   // constitute a second, independently accessible objective.
-  return goals.some((o) => !o.optional && o.type !== "extract" && !missing(o))
+  return goals.some(
+    (o, i) => !o.optional && o.type !== "extract" && !missing[i].length,
+  )
     ? "partial"
     : "blocked";
 }
-export function missingKeys(entries: Entry[], p: Profile, map?: string) {
+export function missingKeys(
+  entries: Entry[],
+  p: Profile,
+  map?: string,
+  scope: "required" | "conditional" = "required",
+) {
   const groups = new Map<
     string,
     {
@@ -428,6 +439,7 @@ export function missingKeys(entries: Entry[], p: Profile, map?: string) {
   for (const { task, goals } of entries) {
     for (const goal of goals) {
       for (const { ids, kind } of goalKeys(goal, map)) {
+        if ((kind === "場所次第") !== (scope === "conditional")) continue;
         if (haveKey(p, ids)) continue;
         const key = [...ids].sort().join("+");
         const group = groups.get(key) ?? { ids, uses: [] };
@@ -458,7 +470,16 @@ export function keyShopping(c: Catalog, p: Profile) {
     );
     if (rest.length) future.push({ task, goals: rest });
   }
-  return { active: missingKeys(active, p), future: missingKeys(future, p) };
+  return {
+    active: missingKeys(active, p),
+    future: missingKeys(future, p),
+    conditional: missingKeys(
+      [...active, ...future],
+      p,
+      undefined,
+      "conditional",
+    ),
+  };
 }
 export function pack(entries: Entry[], p: Profile, map: string) {
   const goods = new Map<
@@ -561,6 +582,9 @@ export function plans(c: Catalog, p: Profile) {
         .filter((e) => e.goals.some((o) => !o.optional))
         .map((e) => ({ ...e, access: keyAccess(e.goals, p, map.id) }));
       const ready = candidates.filter((e) => e.access === "ready");
+      const conditional = candidates.filter(
+        (e) => e.access === "conditional",
+      ).length;
       const partial = candidates.filter((e) => e.access === "partial").length;
       const entries = p.rank === "所持鍵のみ" ? ready : candidates;
       const finishable = new Set(
@@ -607,6 +631,7 @@ export function plans(c: Catalog, p: Profile) {
         entries,
         candidates,
         ready,
+        conditional,
         partial,
         xp,
         unlock,

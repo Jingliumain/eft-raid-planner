@@ -804,6 +804,11 @@ function Home() {
                     </small>
                     <small className="access-ready">
                       鍵OK {r.ready.length} / {r.candidates.length}
+                      {r.conditional > 0 && (
+                        <span className="access-conditional">
+                          　場所次第 {r.conditional}
+                        </span>
+                      )}
                       {r.partial > 0 && "　 一部可 " + r.partial}
                     </small>
                   </div>
@@ -1372,7 +1377,7 @@ function Detail({ task: t }: { task: Task }) {
       <div className="row wrap">
         <span className={"pill " + state}>{labels[state]}</span>
         <small>
-          {c.traders[t.trader] || "ストーリー"}　
+          {c.traders[t.trader] || "ストーリー"} ·{" "}
           {t.announced
             ? "先行登録" + (t.xp ? " · 約 " + num(t.xp) + " XP" : "")
             : num(t.xp) + " XP"}
@@ -1977,6 +1982,7 @@ function Items({ initial }: { initial: string }) {
     for (const o of visibleGoals(t, p)) {
       if (o.optional) continue;
       for (const { ids, kind } of goalKeys(o)) {
+        if (filter === "必要品" && kind === "場所次第") continue;
         for (const id of ids)
           if (!haveKey(p, ids) || p.keys.includes(id))
             note(
@@ -2340,7 +2346,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.13" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.14" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

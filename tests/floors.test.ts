@@ -89,6 +89,33 @@ test("classify the same coordinates by building, altitude and reversed extent co
   assert.equal(label(32), undefined);
   assert.deepEqual(floors(undefined), []);
 });
+test("Streets: the REA door and known document pins are upstairs, the agency visit is downstairs", () => {
+  const geometry = {
+    ...g,
+    layers: [
+      {
+        name: "2nd Floor",
+        svgLayer: "Second_Floor",
+        extents: [{ height: [10, 15] }],
+      },
+    ],
+  };
+  const levels = floors(geometry, "streets-of-tarkov");
+  const door = { x: -62.38, y: 7.91, z: 460.34 };
+  for (const point of [
+    door,
+    { x: -66.813, y: 7.97, z: 459.45 },
+    { x: -41.54, y: 8.56, z: 455.15 },
+    { x: -66.81, y: 7.44, z: 453.45 },
+  ])
+    assert.equal(locateFloor(levels, point)?.label, "2F");
+  assert.equal(
+    locateFloor(levels, { x: -58.32, y: 3.58, z: 457.86 })?.label,
+    "1F",
+  );
+  assert.equal(locateFloor(levels, { ...door, x: 0 })?.label, "1F");
+  assert.equal(locateFloor(floors(geometry, "customs"), door)?.label, "1F");
+});
 test("unknown heights and overlapping floors do not assign a misleading floor", () => {
   const layers = floors({
     ...g,

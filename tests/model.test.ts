@@ -290,6 +290,64 @@ test("preserve selected goals and only recheck increased or removed supplies", (
   assert.deepEqual(none.packed, []);
   assert.deepEqual(none.chosen, []);
 });
+test("task names fall back to English for ID placeholders in both the feed and offline cache", () => {
+  const id = "639872f9decada40426d3447";
+  const title = "Gunsmith - OP-SKS";
+  const name = id + " name";
+  const catalog = normalize(
+    {
+      ...files,
+      tasks: {
+        tasks: [
+          {
+            id,
+            name,
+            normalizedName: "gunsmith-op-sks",
+            objectives: [
+              { id: "spec", type: "buildWeapon", description: "goal" },
+            ],
+          },
+          {
+            id: "other",
+            name: "other name",
+            objectives: [{ id: "place", type: "visit" }],
+          },
+        ],
+      },
+      tasks_ja: {
+        [name]: id,
+        goal: "指定の仕様に改造する",
+        "other name": "別の依頼",
+      },
+      tasks_en: {
+        [name]: title,
+        goal: "Modify",
+        "other name": "Another quest",
+      },
+    },
+    "regular",
+    null,
+    null,
+  );
+  const [task, other] = catalog.tasks;
+  assert.equal(task.name, title);
+  assert.equal(task.en, title);
+  assert.equal(other.name, "別の依頼");
+  assert.equal(task.objectives[0].text, "指定の仕様に改造する");
+  const profile = mark(fresh(), id, "active");
+  for (const placeholder of [id, name, "  "]) {
+    const saved = JSON.stringify({
+      ...catalog,
+      tasks: [{ ...task, name: placeholder }, other],
+    });
+    const restored = readCatalog(saved, "regular")!;
+    assert.equal(restored.tasks[0].name, title);
+    assert.equal(restored.tasks[0].id, id);
+    assert.equal(restored.tasks[1].name, other.name);
+    assert.equal(gate(restored.tasks[0], profile, restored).state, "active");
+  }
+});
+
 test("corrupt cached catalogs are discarded without accepting empty season IDs", () => {
   const c = normalize(files, "regular", geometry, story);
   assert(readCatalog(JSON.stringify(c), "regular"));

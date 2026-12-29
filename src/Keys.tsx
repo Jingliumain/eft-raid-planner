@@ -10,7 +10,12 @@ import {
 } from "./model";
 import { useStore } from "./store";
 
-const labels = { ready: "鍵OK", partial: "一部可", blocked: "鍵待ち" };
+const labels = {
+  ready: "鍵OK",
+  conditional: "場所次第",
+  partial: "一部可",
+  blocked: "鍵待ち",
+};
 export function AccessBadge({
   access,
 }: {
@@ -73,7 +78,9 @@ export function GoalKeys({ goal, map }: { goal: Objective; map?: string }) {
     <>
       {goalKeys(goal, map).map(({ ids, kind }) => (
         <div className="key-options" key={kind + ids.join("/")}>
-          <small>
+          <small
+            className={kind === "場所次第" ? "access-conditional" : undefined}
+          >
             {kind}
             {ids.length > 1 &&
               (kind === "納品" && goal.count > 1
@@ -83,6 +90,12 @@ export function GoalKeys({ goal, map }: { goal: Objective; map?: string }) {
           {ids.map((id) => (
             <KeyCheck chip keepMap={!!map} key={id} id={id} />
           ))}
+          {kind === "場所次第" && (
+            <>
+              {!map && <small>{c.items[ids[0]]?.en}</small>}
+              <small className="key-condition">{goal.keyCondition}</small>
+            </>
+          )}
         </div>
       ))}
       {hint && (
@@ -134,12 +147,19 @@ function ShoppingRows({
                 <div key={task.id + kind}>
                   {task.name}
                   <small>
-                    {kind}
-                    {kind !== "解錠" && count > 1 && " × " + count}
+                    {kind === "場所次第"
+                      ? (p.status[task.id] === "active"
+                          ? "進行中"
+                          : "今後の候補") + " · 場所次第"
+                      : kind}
+                    {(kind === "設置" || kind === "納品") &&
+                      count > 1 &&
+                      " × " + count}
                     {goal.fir && " · FIR"}
                     {maps.length > 0 &&
                       " · " + maps.map((m) => m.name).join(" / ")}
                   </small>
+                  {goal.keyCondition && <small>{goal.keyCondition}</small>}
                 </div>
               );
             })}
@@ -152,11 +172,12 @@ function ShoppingRows({
 
 export function KeyOverview() {
   const { plan, p, set, go } = useStore();
-  const { ready, partial, candidates, map } = plan;
+  const { ready, conditional, partial, candidates, map } = plan;
   const total = candidates.length,
-    blocked = total - ready.length - partial;
+    blocked = total - ready.length - conditional - partial;
   if (!total) return null;
   const groups = missingKeys(candidates, p, map.id);
+  const bySpawn = missingKeys(candidates, p, map.id, "conditional");
   const filtered = p.rank === "所持鍵のみ";
   return (
     <section className="key-overview" aria-label="所持鍵で進められるタスク">
@@ -167,13 +188,17 @@ export function KeyOverview() {
               <KeyRound size={16} /> 所持鍵で進行可{" "}
               <strong>{ready.length}</strong> / {total} 件
             </b>
+            {conditional > 0 && (
+              <span className="access-conditional">場所次第 {conditional}</span>
+            )}
             <span className="access-partial">一部可 {partial}</span>
             <span className="access-blocked">鍵待ち {blocked}</span>
           </div>
           <div className="access-bar" aria-hidden="true">
-            <i style={{ flex: ready.length }} />
-            <i style={{ flex: partial }} />
-            <i style={{ flex: blocked }} />
+            <i className="access-ready" style={{ flex: ready.length }} />
+            <i className="access-conditional" style={{ flex: conditional }} />
+            <i className="access-partial" style={{ flex: partial }} />
+            <i className="access-blocked" style={{ flex: blocked }} />
           </div>
         </div>
         <div className="row wrap key-actions">
@@ -204,6 +229,8 @@ export function KeyOverview() {
       </div>
       <small>
         選択前の全件が対象です。進行可には鍵不要も含みます。一部可は、鍵が足りなくても別の目標を進められるタスクです。
+        {conditional > 0 &&
+          "「場所次第」は回収品が施錠された部屋に出た場合に鍵が必要です。"}
       </small>
       {groups.length > 0 && (
         <details className="missing-keys" key={map.id}>
@@ -214,6 +241,17 @@ export function KeyOverview() {
             </span>
           </summary>
           <ShoppingRows groups={groups} keepMap />
+        </details>
+      )}
+      {bySpawn.length > 0 && (
+        <details className="missing-keys" key={map.id + "-spawn"}>
+          <summary>
+            出現場所によって必要な鍵　{bySpawn.length}件
+            <span>
+              <KeyNames groups={bySpawn} />
+            </span>
+          </summary>
+          <ShoppingRows groups={bySpawn} keepMap />
         </details>
       )}
     </section>
@@ -256,6 +294,7 @@ export function KeyShopping({ query }: { query: string }) {
     });
   const shopping = keyShopping(c, p),
     active = filter(shopping.active),
+    conditional = filter(shopping.conditional),
     future = filter(shopping.future);
   return (
     <div className="key-shopping">
@@ -266,7 +305,13 @@ export function KeyShopping({ query }: { query: string }) {
       {active.length ? (
         <ShoppingRows groups={active} />
       ) : (
-        <p>該当する未所持の鍵はありません。</p>
+        <p>該当する未所持の必須鍵はありません。</p>
+      )}
+      {conditional.length > 0 && (
+        <>
+          <h3>出現場所によって必要な鍵　{conditional.length}件</h3>
+          <ShoppingRows groups={conditional} />
+        </>
       )}
       <details>
         <summary>今後の候補　{future.length}件</summary>

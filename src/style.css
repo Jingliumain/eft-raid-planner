@@ -1494,6 +1494,9 @@ dialog:has(.guide) .between {
   font-size: 21px;
   line-height: 1.2;
 }
+.access-conditional {
+  color: #a1d4ff;
+}
 .access-partial {
   color: var(--gold);
 }
@@ -1507,9 +1510,7 @@ dialog:has(.guide) .between {
   overflow: hidden;
   border-radius: 2px;
 }
-.access-bar i { background: var(--mint); }
-.access-bar i + i { background: var(--gold); }
-.access-bar i + i + i { background: #e88f80; }
+.access-bar i { background: currentColor; }
 .key-overview > small { margin-top: 8px; }
 .key-actions { gap: 6px; }
 .key-actions button { padding: 8px 11px; }
@@ -1526,6 +1527,12 @@ dialog:has(.guide) .between {
 }
 .entry > div { min-width: 0; }
 .entry .optional, .key-hint { color: var(--muted); }
+.key-condition {
+  flex-basis: 100%;
+  color: var(--text);
+  border-left: 2px solid #719ec1;
+  padding-left: 8px;
+}
 .key-options {
   display: flex;
   align-items: center;

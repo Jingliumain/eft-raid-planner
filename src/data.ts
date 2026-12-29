@@ -174,6 +174,11 @@ const ids = (a: any[] = []) =>
 const groups = (a: any[] = []) =>
   a.map((x) => ids(Array.isArray(x) ? x : [x])).filter((x) => x.length);
 const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+// A missing translation can contain the raw task ID or its localization key.
+function taskTitle(value: unknown, fallback: string) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return !text || /^[0-9a-f]{24}(?: name)?$/i.test(text) ? fallback : text;
+}
 export function normalize(
   f: Raw,
   mode: Mode,
@@ -265,7 +270,7 @@ export function normalize(
   const tasks: Task[] = list(f.tasks.tasks)
     .filter((t) => !t.gameMode?.length || t.gameMode.includes(mode))
     .map((t) => {
-      const en = tr("tasks", t.name, t.normalizedName, true);
+      const en = taskTitle(f.tasks_en?.[t.name], t.normalizedName);
       const objectives: Objective[] = list(t.objectives).map((o) => {
         const from = o.timeFromHour ?? 0,
           to = o.timeUntilHour ?? 0;
@@ -325,7 +330,7 @@ export function normalize(
       return {
         id: t.id,
         location: t.map ?? null,
-        name: tr("tasks", t.name, en),
+        name: taskTitle(f.tasks_ja?.[t.name], en),
         en,
         story: false,
         trader: t.trader,
@@ -539,7 +544,10 @@ export function readCatalog(
   if (!raw) return;
   try {
     const c: Catalog = JSON.parse(raw);
-    return validCatalog(c, mode) ? c : undefined;
+    if (!validCatalog(c, mode)) return;
+    // Existing offline catalogs already contain the English title.
+    for (const t of c.tasks) t.name = taskTitle(t.name, t.en);
+    return c;
   } catch {
     return;
   }

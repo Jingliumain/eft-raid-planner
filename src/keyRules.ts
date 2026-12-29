@@ -72,6 +72,27 @@ const reviewed: Record<string, string[]> = {
   ], // LexOs, LexOs sect.
 };
 
+// Only some quest item spawns are behind these doors.
+const spawnKeys: Record<
+  string,
+  { id: string; condition: string; locations?: number }
+> = {
+  "Properties All Around": {
+    id: "6582dc5740562727a654ebb1",
+    locations: 6,
+    condition:
+      "2階左のオフィス内2か所はREAが必要です。1階左と2階右の4か所は鍵なしで探せます。",
+  },
+  "Beyond the Red Meat": {
+    id: "64ccc1fe088064307e14a6f7",
+    condition: "回収品がベルーガ3階の施錠された支配人室にある場合に必要です。",
+  },
+  "The Secret Recipe": {
+    id: "64ccc206793ca11c8f450a38",
+    condition: "回収品がTerraGroupの施錠された会議室にある場合に必要です。",
+  },
+};
+
 const storyKeys: Record<string, string> = {
   "68ec664b7c14902b2619508d": "66acd6702b17692df20144c0", // The Unheard, Factory
   "68e2f41bf02c52291042a3aa": "68e96180901b9b10270f1eed", // Cult victim's apartment
@@ -135,15 +156,20 @@ function reviewGoal(c: Catalog, name: string, o: Objective): Objective {
     return door("5efde6b4f5448336730dbd61");
   if (name === "Bad Rep Evidence" && o.type === "findQuestItem")
     return hint("窓から回収できるため任意", ["5938144586f77473c2087145"]);
+  const spawn = spawnKeys[name];
   if (
-    [
-      "Beyond the Red Meat",
-      "Properties All Around",
-      "The Secret Recipe",
-    ].includes(name) &&
-    o.keys.length
-  )
-    return hint("出現場所によって必要");
+    spawn &&
+    o.type === "findQuestItem" &&
+    o.keys.length === 1 &&
+    o.keys[0].length === 1 &&
+    o.keys[0][0] === spawn.id
+  ) {
+    const coverage =
+      spawn.locations && o.points.length < spawn.locations
+        ? `書類の候補全${spawn.locations}か所のうち、地図の座標は${o.points.length}か所分です。`
+        : "";
+    return { ...o, keyCondition: spawn.condition + coverage };
+  }
   if (
     (name === "Saving the Mole" && o.type === "visit") ||
     o.id === "68ec56e7fdf6af65ee217461"

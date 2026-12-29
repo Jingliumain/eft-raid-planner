@@ -6,6 +6,7 @@
 
 - そのマップで未達成の必須目標がある進行中タスクを、出撃対象の選択前に1件ずつ数えます。ストーリーは現在の目標が対象です。種類のチェックとレベルによるマップ制限を反映します。
 - 「鍵OK」は鍵不要、またはそのマップの全必須目標の解錠・設置に使う鍵が揃った状態です。「一部可」は別の目標を進められる状態です。任意の寄り道と生還だけが可能な場合は「鍵待ち」です。武器、装備、時間、入場条件、タスク品の出現を含めたクリア保証はありません。
+- 「場所次第」は回収品の候補が施錠された部屋と鍵の要らない場所の両方にあり、その鍵を持っていない状態です。「鍵OK」や「所持鍵のみ」の対象から外れます。出撃プランと入手リストでは必須鍵と分けて表示します。所持を登録するか回収目標を達成すると、残りの目標で再判定します。
 - 自力で閉まった扉を開ける前提です。他の人の解錠、鍵の残り使用回数、同じ鍵を何本持っているか、FIRは判定しません。拾える場所を調べるための鍵、出現位置次第の鍵、未確認の鍵は必須から外しています。
 - 「入手リスト」は解錠、設置、納品の用途を区別します。鍵を納品するだけなら出撃を妨げません。未受注や先の章の鍵は別枠で、分岐や陣営で不要になる場合があります。「所持」と「バッグに入れた」は別のチェックです。使い切ったら「所持」を外します。
 
@@ -41,7 +42,8 @@
 | [Health Care Privacy - Part 2](https://wikiwiki.jp/eft/Therapist/Health%20Care%20Privacy%20-%20Part%202)、[Wet Job - Part 5](https://wikiwiki.jp/eft/Peacekeeper/Wet%20Job%20-%20Part%205) | それぞれW306、E328。旧手順の代替鍵は除外。 |
 | [I Need More Power](https://wikiwiki.jp/eft/Peacekeeper/I%20Need%20More%20Power)、[Cargo X](https://wikiwiki.jp/eft/Peacekeeper/Cargo%20X) | それぞれW219かW220、E306かE308のいずれか1本。 |
 | [Tarkov-Style Diplomacy](https://wikiwiki.jp/eft/Therapist/Tarkov-Style%20Diplomacy)、[Chemistry Closet](https://wikiwiki.jp/eft/Mechanic/Chemistry%20Closet) | それぞれCottage back door、Sanitarの青テープの鍵。 |
-| [Beyond the Red Meat](https://wikiwiki.jp/eft/Skier/Beyond%20the%20Red%20Meat)、[The Secret Recipe](https://wikiwiki.jp/eft/Skier/The%20Secret%20Recipe)、[Properties All Around](https://wikiwiki.jp/eft/Prapor/Properties%20All%20Around) | Beluga、TerraGroup meeting、REAは出現場所により必要。参考表示。 |
+| [Properties All Around](https://wikiwiki.jp/eft/Prapor/Properties%20All%20Around) | 書類の候補6か所のうち2階左の2か所は[不動産会社オフィスの鍵（REA）](https://wikiwiki.jp/eft/Real%20estate%20agency%20office%20room%20key)が必要。1階左と2階右は鍵不要。配信済みの書類の座標は3点のみ。扉とこの3点の推定階を不動産会社の範囲内で2階に補正。 |
+| [Beyond the Red Meat](https://wikiwiki.jp/eft/Skier/Beyond%20the%20Red%20Meat)、[The Secret Recipe](https://wikiwiki.jp/eft/Skier/The%20Secret%20Recipe) | ベルーガの支配人室、TerraGroupの会議室に回収品が出た場合にそれぞれの鍵が必要。 |
 | [Watching You](https://wikiwiki.jp/eft/Mechanic/Watching%20You)、[Broadcast - Part 4](https://wikiwiki.jp/eft/Jaeger/Broadcast%20-%20Part%204)、[Broadcast - Part 5](https://wikiwiki.jp/eft/Jaeger/Broadcast%20-%20Part%205) | それぞれPinewood 215、Abandoned factory marked、Mysterious room marked。 |
 | [Audiophile](https://wikiwiki.jp/eft/Ragman/Audiophile)、[Ballet Lover](https://wikiwiki.jp/eft/Ragman/Ballet%20Lover)、[Spotter](https://wikiwiki.jp/eft/Lightkeeper/Spotter) | Primorsky 46–48 skybridge。 |
 | [House Arrest](https://wikiwiki.jp/eft/Skier/House%20Arrest)、[House Arrest - Part 2](https://wikiwiki.jp/eft/Skier/House%20Arrest%20-%20Part%202) | 前半はIron gateで解錠し、Chekannaya 15は納品。Part 2の訪問ではChekannaya 15で解錠。 |

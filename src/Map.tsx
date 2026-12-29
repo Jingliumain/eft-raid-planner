@@ -144,7 +144,7 @@ export function MapView({
   }, [tasksOpen]);
   const [frame, setFrame] = useState<L.LatLngBounds>();
   const g = area.geometry;
-  const levels = useMemo(() => floors(g), [g]);
+  const levels = useMemo(() => floors(g, area.slug), [g, area.slug]);
   const chosen = levels.find((f) => f.id === floor);
   const background = chosen?.svg;
   const showFloors = !compact && levels.length > 0;
@@ -634,6 +634,14 @@ export function MapView({
     setFloor(id);
     filterPins.current(id, number);
   }
+  // Only sort the drawer. Pins, route numbers and colours use the original indices.
+  const pinIndices = new Map(entries.map(({ task }, i) => [task.id, i]));
+  const drawerTasks = tasksOpen
+    ? [...plan.candidates].sort(
+        (a, b) =>
+          Number(pinIndices.has(b.task.id)) - Number(pinIndices.has(a.task.id)),
+      )
+    : [];
   const otherTasks = tasksOpen
     ? c.tasks.filter(
         (t) =>
@@ -724,11 +732,11 @@ export function MapView({
             <div className="drawer-body" key={area.id}>
               <p className="hint">
                 {plan.candidates.length
-                  ? "チェックで出撃対象を変更できます。番号を押すと地点を拡大します。"
+                  ? "チェックしたタスクを上に表示します。番号を押すと地点を拡大します。"
                   : "このマップに対象の目標はありません。"}
               </p>
-              {plan.candidates.map(({ task, goals, access }) => {
-                const index = entries.findIndex((e) => e.task.id === task.id);
+              {drawerTasks.map(({ task, goals, access }) => {
+                const index = pinIndices.get(task.id) ?? -1;
                 const filtered = p.rank === "所持鍵のみ" && access !== "ready";
                 return (
                   <div className="drawer-task" key={task.id}>

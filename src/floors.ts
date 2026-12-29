@@ -11,7 +11,7 @@ const below: Record<string, string> = {
 
 // The same height can mean different floors in two buildings on the same map.
 // Work in game coordinates before applying the map's display rotation.
-export function floors(g?: Geometry): Floor[] {
+export function floors(g?: Geometry, mapSlug?: string): Floor[] {
   if (!g?.svgPath) return [];
   const upper: Floor[] = [],
     lower: Floor[] = [];
@@ -25,7 +25,26 @@ export function floors(g?: Geometry): Floor[] {
     )
       continue;
     const label = n ? n + "F" : basement ? below[layer.name] : layer.name;
-    const floor = { id: layer.name, label, svg: layer.svgLayer, layer };
+    const floor: Floor = { id: layer.name, label, svg: layer.svgLayer, layer };
+    // Streets normally starts 2F at y=10. The REA door is at y=7.91,
+    // alongside the document spawns above the agency's ground-floor visit.
+    if (mapSlug === "streets-of-tarkov" && label === "2F") {
+      floor.layer = {
+        ...layer,
+        extents: [
+          ...(Array.isArray(layer.extents) ? layer.extents : []),
+          {
+            height: [7, 9],
+            bounds: [
+              [
+                [-67, 453],
+                [-41, 461],
+              ],
+            ],
+          },
+        ],
+      };
+    }
     if (basement) lower.push(floor);
     else upper.push(floor);
   }
