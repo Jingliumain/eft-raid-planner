@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   fresh,
   orderTasks,
+  defaultTaskOrder,
+  readTaskOrder,
+  type TaskOrder,
   taskLocation,
   ancestors,
   mark,
@@ -387,7 +390,9 @@ test("location order uses the task map, keeps ties stable, and leaves the origin
     task("pending", { announced: true }),
   ];
   const ids = (order: "asc" | "desc" | "default") =>
-    orderTasks(tasks, maps, order).map((r) => r.task.id);
+    orderTasks(tasks, { maps, traders: {} }, fresh(), readTaskOrder(order)).map(
+      (r) => r.task.id,
+    );
   assert.deepEqual(ids("desc"), [
     "supply",
     "fuel",
@@ -419,6 +424,67 @@ test("location order uses the task map, keeps ties stable, and leaves the origin
     objectives: [goal("visit", { maps: ["Ground Zero", "Ground Zero 21+"] })],
   });
   assert.equal(taskLocation(cached, maps), "Ground Zero");
+});
+
+test("task order pins only active rows, sorts within groups and remembers the choice", () => {
+  const c = { maps: [], traders: { z: "Jaeger", a: "Skier" } };
+  const tasks = [
+    task("Bravo 10", { min: 4, trader: "a" }),
+    task("Delta", { min: 0, trader: "z" }),
+    task("Bravo 2", { min: 1, trader: "z" }),
+    task("Alpha", { min: 18, trader: "a" }),
+  ];
+  const p = mark(
+    mark(mark(fresh(), "Delta", "active"), "Alpha", "active"),
+    "Bravo 2",
+    "complete",
+  );
+  const sorted = (changes: Partial<TaskOrder> = {}) =>
+    orderTasks(tasks, c, p, { ...defaultTaskOrder, ...changes }).map(
+      (r) => r.task.id,
+    );
+  assert.deepEqual(sorted(), ["Delta", "Alpha", "Bravo 10", "Bravo 2"]);
+  assert.deepEqual(sorted({ by: "name" }), [
+    "Alpha",
+    "Delta",
+    "Bravo 2",
+    "Bravo 10",
+  ]);
+  assert.deepEqual(sorted({ by: "trader" }), [
+    "Delta",
+    "Alpha",
+    "Bravo 2",
+    "Bravo 10",
+  ]);
+  assert.deepEqual(sorted({ by: "level", direction: "desc" }), [
+    "Alpha",
+    "Delta",
+    "Bravo 10",
+    "Bravo 2",
+  ]);
+  const all: TaskOrder = { activeFirst: false, by: "level", direction: "asc" };
+  assert.deepEqual(sorted(readTaskOrder(JSON.stringify(all))), [
+    "Bravo 2",
+    "Bravo 10",
+    "Alpha",
+    "Delta",
+  ]);
+  assert.deepEqual(
+    sorted({ activeFirst: false }),
+    tasks.map((t) => t.id),
+  );
+  assert.deepEqual(readTaskOrder("desc"), {
+    activeFirst: true,
+    by: "location",
+    direction: "desc",
+  });
+  for (const bad of [
+    undefined,
+    "default",
+    "{",
+    JSON.stringify({ ...all, by: "unknown" }),
+  ])
+    assert.deepEqual(readTaskOrder(bad), defaultTaskOrder);
 });
 
 test("cache retains the difference between any map and objectives on a particular map", () => {

@@ -108,6 +108,31 @@ export function locateFloor(levels: Floor[], p: Point): Floor | undefined {
   );
 }
 
+// Use route numbers so the drawer and individual links never change on zoom.
+// Every pair must be close, so a chain of small gaps cannot hide a distant room.
+type Candidate = Point & { taskId: string; goalId: string; level?: string };
+export function nearbyCandidates(points: Candidate[]) {
+  const groups: number[][] = [];
+  points.forEach((p, i) => {
+    const group = groups.find((numbers) =>
+      numbers.every((n) => {
+        const q = points[n - 1];
+        return (
+          p.taskId === q.taskId &&
+          p.goalId === q.goalId &&
+          p.level === q.level &&
+          (p.y === q.y ||
+            (p.y != null && q.y != null && Math.abs(p.y - q.y) < 2)) &&
+          Math.hypot(p.x - q.x, p.z - q.z) <= 12
+        );
+      }),
+    );
+    if (group) group.push(i + 1);
+    else groups.push([i + 1]);
+  });
+  return groups.filter((g) => g.length > 1);
+}
+
 // Offsets are in screen pixels. The route and anchor dots stay at the real coordinates.
 type Pixel = { x: number; y: number };
 export function spread(

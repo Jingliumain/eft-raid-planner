@@ -179,7 +179,43 @@ export type Catalog = {
   seasonName?: string;
   storyDate?: string;
 };
-export type LocationOrder = "default" | "desc" | "asc";
+export const taskSortLabels = {
+  name: "タスク名",
+  trader: "トレーダー",
+  level: "必要Lv.",
+  location: "場所",
+};
+export type TaskOrder = {
+  activeFirst: boolean;
+  by: keyof typeof taskSortLabels | null;
+  direction: "asc" | "desc";
+};
+export const defaultTaskOrder: TaskOrder = {
+  activeFirst: true,
+  by: null,
+  direction: "asc",
+};
+
+export function readTaskOrder(value?: string): TaskOrder {
+  // Older versions saved just the in-game location direction.
+  if (value === "asc" || value === "desc")
+    return { ...defaultTaskOrder, by: "location", direction: value };
+  if (!value || value === "default") return defaultTaskOrder;
+  try {
+    const order = JSON.parse(value);
+    if (
+      typeof order?.activeFirst === "boolean" &&
+      (order.by === null ||
+        (typeof order.by === "string" &&
+          Object.hasOwn(taskSortLabels, order.by))) &&
+      (order.direction === "asc" || order.direction === "desc")
+    )
+      return order;
+  } catch {
+    // A broken preference must not prevent loading the player's progress.
+  }
+  return defaultTaskOrder;
+}
 
 export function taskLocation(t: Task, maps: Area[]): string {
   if (t.announced && t.location === undefined) return "場所未確認";
@@ -197,22 +233,50 @@ export function taskLocation(t: Task, maps: Area[]): string {
   return names.size === 1 ? [...names][0] : "任意のマップ";
 }
 
-export function orderTasks(tasks: Task[], maps: Area[], order: LocationOrder) {
+const taskNames = new Intl.Collator("ja", {
+  numeric: true,
+  sensitivity: "base",
+});
+export function orderTasks(
+  tasks: Task[],
+  { maps, traders }: Pick<Catalog, "maps" | "traders">,
+  { status }: Pick<Profile, "status">,
+  { activeFirst, by, direction }: TaskOrder,
+) {
   const rows = tasks.map((task) => ({
     task,
-    location: order === "default" ? "" : taskLocation(task, maps),
+    location: by === "location" ? taskLocation(task, maps) : "",
   }));
-  if (order === "default") return rows;
-  // Keep the original order within each map. Unknown locations stay last.
+  const sign = direction === "desc" ? -1 : 1;
+  // Break ties in catalog order. Unknown locations and levels stay last.
   const key = (place: string) => (place === "任意のマップ" ? "" : place);
   return rows.sort((a, b) => {
+    if (activeFirst) {
+      const priority =
+        Number(status[b.task.id] === "active") -
+        Number(status[a.task.id] === "active");
+      if (priority) return priority;
+    }
+    if (!by) return 0;
+    if (by === "name")
+      return sign * taskNames.compare(a.task.name, b.task.name);
+    if (by === "trader")
+      return (
+        sign *
+        taskNames.compare(
+          traders[a.task.trader] ?? a.task.trader,
+          traders[b.task.trader] ?? b.task.trader,
+        )
+      );
+    if (by === "level") {
+      if (!a.task.min || !b.task.min)
+        return Number(!a.task.min) - Number(!b.task.min);
+      return sign * (a.task.min - b.task.min);
+    }
     if (a.location === b.location) return 0;
     if (a.location === "場所未確認") return 1;
     if (b.location === "場所未確認") return -1;
-    return (
-      (order === "desc" ? -1 : 1) *
-      key(a.location).localeCompare(key(b.location), "en")
-    );
+    return sign * key(a.location).localeCompare(key(b.location), "en");
   });
 }
 

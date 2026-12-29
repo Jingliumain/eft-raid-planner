@@ -17,6 +17,7 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowUpDown,
+  Pin,
   AlertTriangle,
   Flag,
   Target,
@@ -46,7 +47,10 @@ import {
   here,
   reconcile,
   orderTasks,
-  type LocationOrder,
+  defaultTaskOrder,
+  readTaskOrder,
+  taskSortLabels,
+  type TaskOrder,
   type Task,
   type Profile,
   type Mode,
@@ -146,7 +150,7 @@ function App() {
     [error, setError] = useState(""),
     [saveError, setSaveError] = useState("");
   const [page, setPage] = useState<Page>("次の出撃"),
-    [order, setOrder] = useState<LocationOrder>("default"),
+    [order, setOrder] = useState(defaultTaskOrder),
     [pageFilter, setPageFilter] = useState(""),
     [task, openTask] = useState(""),
     [weapon, setWeapon] = useState(""),
@@ -166,7 +170,7 @@ function App() {
           get("mode"),
           get("taskOrder").catch(() => undefined),
         ]);
-        if (sort === "asc" || sort === "desc") setOrder(sort);
+        setOrder(readTaskOrder(sort));
         if (last && Object.hasOwn(modes, last)) changeMode(last as Mode);
         setArchive(auth ? readBackup(auth) : { version: 1, profiles: {} });
       } catch {
@@ -492,7 +496,7 @@ function App() {
               order={order}
               onOrder={(value) => {
                 setOrder(value);
-                void put("taskOrder", value).catch(() =>
+                void put("taskOrder", JSON.stringify(value)).catch(() =>
                   setSaveError("並べ替え設定の保存に失敗しました"),
                 );
               }}
@@ -1050,8 +1054,8 @@ function Tasks({
   onOrder,
 }: {
   initial: string;
-  order: LocationOrder;
-  onOrder: (value: LocationOrder) => void;
+  order: TaskOrder;
+  onOrder: (value: TaskOrder) => void;
 }) {
   const { p, c, set, openTask } = useStore();
   const unlock = c.tasks.find(unlocksRef);
@@ -1090,7 +1094,7 @@ function Tasks({
             ? needsDialogue(t, p, c)
             : gate(t, p, c).state === filter)),
   );
-  const rows = orderTasks(filtered, c.maps, order);
+  const rows = orderTasks(filtered, c, p, order);
   const hidden = matches.length - filtered.length;
   function clearFilters() {
     filterBy("");
@@ -1143,38 +1147,6 @@ function Tasks({
           />{" "}
           Kappa
         </label>
-        <div className="location-sort" role="group" aria-label="場所で並べ替え">
-          <button
-            className={order !== "default" ? "on" : ""}
-            aria-label={
-              order === "default"
-                ? "場所で並べ替え"
-                : order === "desc"
-                  ? "場所の降順"
-                  : "場所の昇順"
-            }
-            title={order === "desc" ? "場所の昇順に変更" : "場所の降順に変更"}
-            onClick={() => onOrder(order === "desc" ? "asc" : "desc")}
-          >
-            場所
-            {order === "default" ? (
-              <ArrowUpDown size={15} />
-            ) : order === "desc" ? (
-              <ChevronDown size={16} />
-            ) : (
-              <ChevronUp size={16} />
-            )}
-          </button>
-          {order !== "default" && (
-            <button
-              aria-label="標準の並び順に戻す"
-              title="標準の並び順に戻す"
-              onClick={() => onOrder("default")}
-            >
-              <X size={15} />
-            </button>
-          )}
-        </div>
       </div>
       <div className="row wrap tabs">
         {["", ...statusOptions].map((s) => (
@@ -1204,6 +1176,60 @@ function Tasks({
           </button>
         )}
         <small>{filtered.length} 件</small>
+      </div>
+      <div className="row wrap task-sort" role="group" aria-label="並べ替え">
+        <small>並べ替え</small>
+        <button
+          className={order.activeFirst ? "on" : ""}
+          aria-pressed={order.activeFirst}
+          onClick={() => onOrder({ ...order, activeFirst: !order.activeFirst })}
+        >
+          <Pin size={14} />
+          進行中を先頭
+        </button>
+        {(Object.keys(taskSortLabels) as (keyof typeof taskSortLabels)[]).map(
+          (by) => {
+            const label = taskSortLabels[by];
+            const selected = order.by === by;
+            const desc = selected
+              ? order.direction === "asc"
+              : by === "location";
+            return (
+              <button
+                key={by}
+                className={selected ? "on" : ""}
+                aria-pressed={selected}
+                aria-label={
+                  !selected
+                    ? label + "で並べ替え"
+                    : label + (order.direction === "desc" ? "の降順" : "の昇順")
+                }
+                title={label + (desc ? "の降順に変更" : "の昇順に変更")}
+                onClick={() =>
+                  onOrder({ ...order, by, direction: desc ? "desc" : "asc" })
+                }
+              >
+                {label}
+                {!selected ? (
+                  <ArrowUpDown size={14} />
+                ) : order.direction === "desc" ? (
+                  <ChevronDown size={14} />
+                ) : (
+                  <ChevronUp size={14} />
+                )}
+              </button>
+            );
+          },
+        )}
+        {(order.by || !order.activeFirst) && (
+          <button
+            aria-label="標準の並び順に戻す"
+            title="標準の並び順に戻す"
+            onClick={() => onOrder(defaultTaskOrder)}
+          >
+            <X size={15} />
+          </button>
+        )}
       </div>
       {trader === refId && unlock && (
         <div className="hidden-matches row wrap">
@@ -2346,7 +2372,7 @@ function Settings() {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.2.14" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.2.15" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

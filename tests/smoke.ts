@@ -165,10 +165,34 @@ try {
       .waitFor();
     assert.equal(await button("1F").getAttribute("aria-pressed"), "true");
     await page.locator(".leaflet-popup-close-button").click();
+    await page.locator(".leaflet-popup-content").waitFor({ state: "detached" });
     await button("全階").click();
+    await page.setViewportSize({ width: 390, height: 844 });
     await button("全体表示").click();
     const total = await page.locator(".goal-link").count();
-    assert(total >= 3);
+    assert.equal(total, 6);
+    const group = page.locator(".goal-group");
+    await group.waitFor();
+    assert.match(await group.innerText(), /×3/);
+    assert.equal(await page.locator(".goal-pin").count(), total - 2);
+    await group.click();
+    const popup = page
+      .locator(".leaflet-popup-content")
+      .filter({ hasText: "Saving the Mole" });
+    await popup.locator(".pin-title").waitFor();
+    assert.equal(await button("2F").getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".goal-group").count(), 0);
+    assert.equal(await page.locator(".goal-pin").count(), total - 1);
+    assert.equal(await popup.locator(".pin-wiki").count(), 1);
+    await popup.locator(".pin-title").click();
+    await page.getByRole("dialog", { name: "Saving the Mole" }).waitFor();
+    await button("閉じる").click();
+    await page.setViewportSize({ width: 1330, height: 880 });
+    await button("全階").click();
+    await button("全体表示").click();
+    await group.waitFor();
+    await button("近い候補をまとめる").click();
+    assert.equal(await page.locator(".goal-pin").count(), total);
     for (let i = 0; i < 4; i++) {
       await page.locator(".leaflet-control-zoom-out").click();
       await page.waitForFunction(

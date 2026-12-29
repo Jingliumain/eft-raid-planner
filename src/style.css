@@ -557,6 +557,31 @@ header input[type="number"] {
   font-size: 15px;
   margin-bottom: 3px;
 }
+.pin-info .leaflet-popup-content strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pin-info .pin-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 3px 0;
+  font: inherit;
+  color: var(--gold);
+  border: none;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #efbd7380;
+}
+.pin-info .pin-title:hover { text-decoration-color: currentColor; }
+.pin-info .pin-wiki {
+  font-size: 12px;
+  padding: 5px 8px;
+  color: var(--text);
+  white-space: nowrap;
+}
 .pin-info small {
   display: block;
   color: #b0c5d3;
@@ -1083,6 +1108,19 @@ dialog:has(.guide) .between {
 .floor-rail [aria-pressed="true"] i {
   background: #205854;
 }
+.pin .pin-count {
+  position: absolute;
+  right: -9px;
+  top: -9px;
+  padding: 1px 4px;
+  border: 1px solid #f1e8cd;
+  border-radius: 8px;
+  background: #101a24;
+  color: white;
+  font-size: 11px;
+  line-height: 1.15;
+  box-shadow: 0 1px 4px #0008;
+}
 .pin .pin-floor {
   position: absolute;
   left: 50%;
@@ -1416,12 +1454,25 @@ dialog:has(.guide) .between {
 .winter-info p {
   margin: 5px 0;
 }
-.location-sort {
-  display: inline-flex;
-  gap: 4px;
+.task-sort {
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
-.location-sort button + button {
-  padding-inline: 9px;
+.task-sort small { margin-right: 4px; }
+.task-sort button {
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.task-sort button:not(.on) {
+  color: #c0cdd5;
+  background: transparent;
+}
+.task-sort button:not(.on):hover { background: #283945; }
+@media (max-width: 540px) {
+  .task-sort button { padding: 8px; }
 }
 .taskname.by-location {
   display: flex;
@@ -1610,7 +1661,7 @@ dialog:has(.guide) .between {
 .task-toggle svg { color: var(--gold); }
 .task-toggle[aria-expanded="true"] { display: none; }
 @container map-surface (max-width: 375px) {
-  .task-toggle { top: 88px; left: 10px; }
+  .task-toggle { top: 54px; }
 }
 .atlas {
   position: relative;

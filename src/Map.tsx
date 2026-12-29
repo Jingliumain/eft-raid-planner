@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { floorImage, FloorMaps } from "./FloorMaps";
-import { floors, locateFloor, spread } from "./floors";
+import { floors, locateFloor, nearbyCandidates, spread } from "./floors";
 import { layoutExitLabels } from "./exitLabels";
 import { external } from "./data";
 import { exitDetails } from "./extracts";
@@ -29,6 +29,7 @@ import {
 
 type Exit = ReturnType<typeof exitDetails>[number];
 type Pin = Point & {
+  taskId: string;
   title: string;
   goal: string;
   goalId: string;
@@ -63,10 +64,29 @@ function pinText(
   detail?: string,
   height?: number,
   floor?: string,
+  task?: { open: () => void; wiki: string },
 ) {
   const box = document.createElement("div");
   const heading = document.createElement("strong");
-  heading.textContent = title;
+  if (task) {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "pin-title";
+    link.textContent = title;
+    link.title = "タスクの詳細を開く";
+    link.setAttribute("aria-label", title + " の詳細");
+    link.onclick = task.open;
+    heading.append(link);
+    if (task.wiki) {
+      const wiki = document.createElement("button");
+      wiki.type = "button";
+      wiki.className = "pin-wiki";
+      wiki.textContent = "Wiki ↗";
+      wiki.setAttribute("aria-label", title + " のWikiを開く");
+      wiki.onclick = () => external(task.wiki);
+      heading.append(wiki);
+    }
+  } else heading.textContent = title;
   box.append(heading);
   if (detail) {
     const description = document.createElement("div");
@@ -93,6 +113,26 @@ const colors = [
   "#ff9890",
   "#ffaddd",
 ];
+
+function markerBody(
+  value: string,
+  size: number,
+  color: string,
+  floor?: string,
+) {
+  const body = document.createElement("b");
+  body.style.width = body.style.height = size + "px";
+  body.style.backgroundColor = color;
+  body.textContent = value;
+  if (floor) {
+    const badge = document.createElement("span");
+    badge.className = "pin-floor";
+    badge.textContent = floor;
+    body.append(badge);
+  }
+  return body;
+}
+
 export function MapView({
   area,
   entries,
@@ -113,12 +153,13 @@ export function MapView({
     [exits, setExits] = useState(!compact),
     [scavMap, setScavMap] = useState(""),
     [names, setNames] = useState(true),
+    [groupNearby, setGroupNearby] = useState(true),
     [route, setRoute] = useState(true),
     [msg, setMsg] = useState("");
   const atlas = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   const [compare, setCompare] = useState(false);
-  const { plan, p, choose } = useStore();
+  const { plan, p, choose, openTask } = useStore();
   const [tasksOpen, setTasksOpen] = useState(
     () =>
       !compact &&
@@ -137,7 +178,8 @@ export function MapView({
     if (!tasksOpen) return;
     closeTasks.current?.focus({ preventScroll: true });
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismissTasks();
+      if (event.key === "Escape" && !document.querySelector("dialog[open]"))
+        dismissTasks();
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
@@ -167,6 +209,7 @@ export function MapView({
           )
             points.push({
               ...p,
+              taskId: task.id,
               title: task.name,
               goal: o.text,
               goalId: o.id,
@@ -190,6 +233,7 @@ export function MapView({
     return ordered;
   }, [entries, area, levels]);
   const pointsKey = JSON.stringify(data);
+  const nearby = useMemo(() => nearbyCandidates(data), [data]);
   useEffect(() => {
     setFloor("");
     setCompare(false);
@@ -401,9 +445,20 @@ export function MapView({
       color: string;
     }[] = [];
     let selected = floor;
-    function panPadding(): L.Point {
-      if (!showFloors) return L.point(10, 24);
-      return map.getSize().x <= 610 ? L.point(10, 88) : L.point(72, 24);
+    function popupPadding() {
+      const width = map.getSize().x;
+      // On small maps the task drawer button sits in a second row.
+      return {
+        autoPanPaddingTopLeft: L.point(
+          10,
+          compact ? 12 : width <= 375 ? 96 : 80,
+        ),
+        autoPanPaddingBottomRight: !showFloors
+          ? L.point(10, 24)
+          : width <= 610
+            ? L.point(10, 88)
+            : L.point(72, 24),
+      };
     }
     function dot(
       p: Point,
@@ -427,23 +482,31 @@ export function MapView({
           ? level.label + "（推定）"
           : "階不明"
         : "";
-      const content = () =>
-        pinText(title, detail, number ? p.y : undefined, note);
-      const body = document.createElement("b");
-      body.style.width = body.style.height = size + "px";
-      body.style.backgroundColor = color;
-      body.textContent = value;
+      const goal = number ? data[number - 1] : undefined;
+      const content = (interactive = false) =>
+        pinText(
+          title,
+          detail,
+          goal ? p.y : undefined,
+          note,
+          interactive && goal
+            ? {
+                open: () => openTask(goal.taskId),
+                wiki: entries[goal.index].task.wiki,
+              }
+            : undefined,
+        );
+      const body = markerBody(
+        value,
+        size,
+        color,
+        number && !compact ? level?.label : undefined,
+      );
       if (exit) {
         const label = document.createElement("span");
         label.className = "exit-name" + (exit.recent ? " recent" : "");
         label.textContent = title;
         body.append(label);
-      }
-      if (number && level && !compact) {
-        const badge = document.createElement("span");
-        badge.className = "pin-floor";
-        badge.textContent = level.label;
-        body.append(badge);
       }
       const icon = L.divIcon({
         className: exit ? "pin exit-pin" : number ? "pin goal-pin" : "pin",
@@ -460,13 +523,12 @@ export function MapView({
           direction: "center",
           opacity: 1,
         })
-        .bindPopup(content(), {
+        .bindPopup(content(true), {
           className: "pin-info",
           minWidth: 165,
           maxWidth: 410,
           maxHeight: compact ? 148 : 265,
-          autoPanPaddingTopLeft: [10, showFloors ? 52 : 12],
-          autoPanPaddingBottomRight: panPadding(),
+          ...popupPadding(),
           offset: [0, -8],
         });
       marker.on("add", () => {
@@ -532,6 +594,82 @@ export function MapView({
       ),
     );
 
+    // A group sits at its first real candidate. Keep the individual markers
+    // and their original route numbers for zoom, floor changes and list links.
+    const byNumber = new Map(markers.map((m) => [m.number, m]));
+    let expanded: number[] | undefined;
+    const groups = (groupNearby ? nearby : []).flatMap((numbers) => {
+      const members = numbers.flatMap((n) => byNumber.get(n) ?? []);
+      if (members.length !== numbers.length) return [];
+      const first = members[0];
+      const pin = data[numbers[0] - 1];
+      const bounds = L.latLngBounds(members.map((m) => m.location));
+      const span = Math.max(
+        bounds.getEast() - bounds.getWest(),
+        bounds.getNorth() - bounds.getSouth(),
+      );
+      const level = levels.find((f) => f.id === first.level)?.label;
+      const body = markerBody(
+        String(numbers[0]),
+        28,
+        first.color,
+        compact ? undefined : level,
+      );
+      const badge = document.createElement("span");
+      badge.className = "pin-count";
+      badge.textContent = "×" + numbers.length;
+      body.append(badge);
+      const label =
+        "候補" + numbers.length + "か所（" + numbers.join("、") + "）を拡大";
+      const marker = L.marker(first.location, {
+        icon: L.divIcon({
+          className: "pin goal-pin goal-group",
+          html: body,
+          iconSize: [28, 28],
+        }),
+        zIndexOffset: 2800,
+      }).bindTooltip(
+        pinText(
+          pin.title,
+          pin.goal,
+          undefined,
+          [level, label].filter(Boolean).join(" · "),
+        ),
+        {
+          className: "pin-info",
+          direction: "center",
+          opacity: 1,
+        },
+      );
+      marker.on("add", () =>
+        marker
+          .getElement()
+          ?.setAttribute(
+            "aria-label",
+            [pin.title, pin.goal, level, label].filter(Boolean).join(" · "),
+          ),
+      );
+      const expand = () => {
+        map.closePopup();
+        expanded = numbers;
+        const zoom = Math.min(
+          map.getMaxZoom(),
+          Math.max(map.getZoom(), Math.log2(130 / span)),
+        );
+        map.setView(bounds.getCenter(), zoom, { animate: false });
+        // Anchor the popup above the highest candidate, leaving the others visible.
+        const top = members.reduce((a, b) =>
+          a.location.lat >= b.location.lat ? a : b,
+        );
+        draw(selected, top.number);
+      };
+      marker.on("click", expand);
+      marker.on("keypress", (e) => {
+        if (e.originalEvent.key === "Enter") expand();
+      });
+      return [{ numbers, span, pin: { ...first, marker } }];
+    });
+
     const placeNames = () => {
       if (exits) layoutExitLabels(map.getContainer());
     };
@@ -539,19 +677,40 @@ export function MapView({
     const draw = (id: string, focus?: number) => {
       selected = id;
       lines.clearLayers();
-      const goals = markers.filter(({ marker, level, number }) => {
+      const collapsed = new Map<number, (typeof markers)[number]>();
+      for (const { numbers, span, pin } of groups) {
+        if (focus && numbers.includes(focus)) expanded = numbers;
+        if (
+          expanded !== numbers &&
+          span * map.getZoomScale(map.getZoom(), 0) <= 42
+        ) {
+          for (const n of numbers) collapsed.set(n, pin);
+        } else if (pins.hasLayer(pin.marker)) pins.removeLayer(pin.marker);
+      }
+      const goals: typeof markers = [];
+      for (const m of markers) {
+        const { marker, level, number } = m;
         const visible = !id || !level || level === id;
-        if (!visible && pins.hasLayer(marker)) pins.removeLayer(marker);
-        if (visible && !number && !pins.hasLayer(marker)) pins.addLayer(marker);
-        return visible && number !== undefined;
-      });
+        const group = number && collapsed.get(number);
+        if ((!visible || group) && pins.hasLayer(marker))
+          pins.removeLayer(marker);
+        if (!visible) {
+          if (group && pins.hasLayer(group.marker))
+            pins.removeLayer(group.marker);
+          continue;
+        }
+        if (!number) {
+          if (!pins.hasLayer(marker)) pins.addLayer(marker);
+        } else if (!group) goals.push(m);
+        else if (group.number === number) goals.push(group);
+      }
       const anchors = goals.map((m) => map.latLngToLayerPoint(m.location));
       const occupied = Array.from(exitPins.current.values())
         .filter((marker) => pins.hasLayer(marker))
         .map((marker) => map.latLngToLayerPoint(marker.getLatLng()));
       const positions = spread(
         anchors,
-        31,
+        collapsed.size ? 38 : 31,
         occupied,
         showFloors && !id ? 16 : 0,
       );
@@ -589,11 +748,16 @@ export function MapView({
     };
     filterPins.current = draw;
     draw(selected);
-    const reposition = () => draw(selected);
+    let zoom = map.getZoom();
+    const reposition = () => {
+      if (map.getZoom() < zoom) expanded = undefined;
+      zoom = map.getZoom();
+      draw(selected);
+    };
     const resized = () => {
-      const padding = panPadding();
+      const padding = popupPadding();
       for (const { marker } of markers)
-        marker.getPopup()!.options.autoPanPaddingBottomRight = padding;
+        Object.assign(marker.getPopup()!.options, padding);
     };
     map.on("moveend resize", placeNames);
     map.on("resize", resized);
@@ -610,6 +774,8 @@ export function MapView({
   }, [
     area,
     pointsKey,
+    groupNearby,
+    openTask,
     doors,
     exits,
     route,
@@ -672,6 +838,15 @@ export function MapView({
               {title}
             </button>
           ))}
+          {nearby.length > 0 && (
+            <button
+              aria-pressed={groupNearby}
+              className={groupNearby ? "on" : ""}
+              onClick={() => setGroupNearby(!groupNearby)}
+            >
+              近い候補をまとめる
+            </button>
+          )}
           {season && scav.length > 0 && exits && (
             <button
               className={showScav ? "on" : ""}
@@ -979,7 +1154,10 @@ export function MapView({
                 <br />
               </>
             )}
-            番号は巡回の参考順です。重なる番号はずらして表示し、実線の先の点が本来の位置です。下の番号を押すとその地点を拡大します。
+            {groupNearby &&
+              nearby.length > 0 &&
+              "「×4」などの数字は近くにある候補の数です。押すと各地点を拡大します。"}
+            ピンの吹き出しでタスク名を押すと詳細を開けます。番号は巡回の参考順で、実線の先の点が本来の位置です。
           </p>
           <div className="map-quests">
             {entries.map(({ task, goals }, index) => {

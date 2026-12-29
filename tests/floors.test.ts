@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { floors, locateFloor, spread } from "../src/floors";
+import { floors, locateFloor, nearbyCandidates, spread } from "../src/floors";
 import type { Geometry } from "../src/model";
 const g: Geometry = {
   svgPath: "example.svg",
@@ -71,6 +71,37 @@ const g: Geometry = {
     },
   ],
 };
+test("only nearby candidates of the same task, objective and floor share a pin", () => {
+  const point = {
+    taskId: "cpsu",
+    goalId: "record",
+    x: 245,
+    y: -0.3,
+    z: 58,
+    level: "ground",
+  };
+  const pins = [
+    point,
+    { ...point, x: 249, z: 57.8 },
+    { ...point, goalId: "office" },
+    { ...point, x: 247, z: 51, y: -0.5 },
+    { ...point, x: 246, z: 55 },
+    { ...point, taskId: "another" },
+    { ...point, level: "2F" },
+    { ...point, y: 3.1 },
+    { ...point, x: 270 },
+    { ...point, x: 271 },
+  ];
+  assert.deepEqual(nearbyCandidates(pins), [
+    [1, 2, 4, 5],
+    [9, 10],
+  ]);
+  assert.deepEqual(
+    nearbyCandidates([0, 10, 20].map((x) => ({ ...point, x }))),
+    [[1, 2]],
+  );
+  assert.deepEqual(nearbyCandidates([]), []);
+});
 test("classify the same coordinates by building, altitude and reversed extent corners", () => {
   const levels = floors(g);
   assert.deepEqual(

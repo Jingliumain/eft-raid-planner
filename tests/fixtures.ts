@@ -5,6 +5,10 @@ const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
   id: "sample" + i,
   normalizedName: name,
   name,
+  wikiLink:
+    i === 2
+      ? "https://escapefromtarkov.fandom.com/wiki/Saving_the_Mole"
+      : undefined,
   trader: "vendor",
   map: i === 1 ? null : area,
   minPlayerLevel: 1,
@@ -25,6 +29,26 @@ const tasks = ["Shooting Cans", "Debut", "Saving the Mole"].map((name, i) => ({
         },
       ],
     },
+    ...(i === 2
+      ? [
+          {
+            id: "documents",
+            type: "findQuestItem",
+            description: "documents",
+            maps: [area],
+            possibleLocations: [
+              {
+                map: area,
+                positions: [
+                  { x: 75, z: 64, y: 7.3 },
+                  { x: 76, z: 65, y: 7.5 },
+                  { x: 75, z: 66, y: 7.2 },
+                ],
+              },
+            ],
+          },
+        ]
+      : []),
   ],
 }));
 const item = (id: string, types: string[] = []) => ({

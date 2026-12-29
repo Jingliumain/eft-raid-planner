@@ -113,6 +113,26 @@ try {
     .first()
     .getByText("進行中に")
     .click();
+  if (!live) {
+    await page.getByRole("searchbox").fill("");
+    const first = page.locator(".taskrow .taskname b").first();
+    assert.equal(
+      await button("進行中を先頭").getAttribute("aria-pressed"),
+      "true",
+    );
+    await button("タスク名で並べ替え").click();
+    assert.match(await first.innerText(), /Shooting Cans/);
+    await button("進行中を先頭").click();
+    assert.match(await first.innerText(), /Debut/);
+    await button("タスク名の昇順").click();
+    assert.match(await first.innerText(), /Shooting Cans/);
+    await fit();
+    await button("標準の並び順に戻す").click();
+    assert.equal(
+      await button("進行中を先頭").getAttribute("aria-pressed"),
+      "true",
+    );
+  }
   await fit();
   await nav("次の出撃");
   await page.locator("img.leaflet-image-layer").waitFor();
