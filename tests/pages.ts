@@ -13,8 +13,20 @@ const server = live
       mode: "pages",
       preview: { host: "127.0.0.1", port: 4180, strictPort: true },
     });
-const browser = await chromium.launch();
-const context = await browser.newContext();
+// An empty path creates an isolated, temporary profile. Regular Chrome
+// suppresses PWA installation in Playwright's default incognito context.
+const context = await chromium.launchPersistentContext("", {
+  channel: process.env.TEST_CHROME === "1" ? "chrome" : undefined,
+});
+// Bundled Chromium can return void even when a player's Chrome returns a
+// Promise. Exercise the latter on CI so returning scrollTo from a React
+// effect fails as soon as the first navigation unmounts the home screen.
+if (!live && process.env.TEST_CHROME !== "1")
+  await context.addInitScript(() => {
+    const scroll = window.scrollTo;
+    window.scrollTo = (...args: unknown[]) =>
+      Promise.resolve(Reflect.apply(scroll, window, args));
+  });
 mkdirSync(".cache", { recursive: true });
 const errors: string[] = [];
 context.on("page", (p) => p.on("pageerror", (e) => errors.push(e.message)));
@@ -267,6 +279,6 @@ try {
   await page.screenshot({ path: ".cache/pages-error.png" }).catch(() => {});
   throw e;
 } finally {
-  await browser.close();
+  await context.close();
   await server?.close();
 }

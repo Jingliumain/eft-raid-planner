@@ -15,6 +15,7 @@ const markup = readFileSync(index, "utf8").replace(
   `  <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./180x180.png" />
     <meta name="theme-color" content="#12181c" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Raid Planner" />
     <meta name="description" content="Escape from Tarkov のタスク・地図・鍵・弾薬を確認し、次のレイドを計画する無料の日本語ツール。" />

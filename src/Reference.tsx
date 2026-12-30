@@ -13,7 +13,7 @@ import { visibleGoals, goalKeys, haveKey, remaining } from "./model";
 import { external } from "./data";
 import { KeyShopping, KeyCheck } from "./Keys";
 import { useStore } from "./store";
-import { num, SearchBox } from "./ui";
+import { num, SearchBox, toolbarSize } from "./ui";
 import { matchesQuery as contains } from "./search";
 
 const armor = [1, 2, 3, 4, 5, 6];
@@ -365,7 +365,7 @@ export function Items({ initial }: { initial: string }) {
         );
   return (
     <div className="panel item-panel">
-      <div className="item-controls">
+      <div className="item-controls" ref={toolbarSize}>
         <SearchBox
           q={q}
           setQ={setQ}

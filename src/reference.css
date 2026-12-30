@@ -40,6 +40,7 @@ table td:first-child .link {
 .ammo-panel .scroll {
   max-height: calc(100dvh - var(--bottom) - var(--header) - 11.5rem);
   min-height: 12rem;
+  scroll-padding-top: 3rem;
 }
 .ammo-panel .scroll table {
   border-collapse: separate;
@@ -125,10 +126,9 @@ table td:first-child .link {
 }
 .armor-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(3rem, 1fr)) repeat(
-      6,
-      minmax(1.9rem, 1fr)
-    ) 2.6rem;
+  grid-template-columns:
+    minmax(0, 2fr) repeat(2, minmax(3rem, 1fr)) repeat(6, minmax(1.9rem, 1fr))
+    2.6rem;
   align-items: center;
   gap: 0.4rem;
   font-size: 0.95rem;
@@ -180,7 +180,7 @@ table td:first-child .link {
   padding: var(--pad) 0 0.65rem;
   position: sticky;
   z-index: 3;
-  top: calc(var(--header) + env(safe-area-inset-top));
+  top: var(--sticky-top);
   background: var(--panel);
 }
 .item-controls .search {
@@ -473,10 +473,9 @@ table td:first-child .link {
     padding: 0.6rem;
   }
   .armor-grid {
-    grid-template-columns: minmax(3.9rem, 1.8fr) repeat(
-        2,
-        minmax(2.2rem, 1fr)
-      ) repeat(6, minmax(1rem, 0.66fr)) 1.9rem;
+    grid-template-columns:
+      minmax(3.9rem, 1.8fr) repeat(2, minmax(2.2rem, 1fr))
+      repeat(6, minmax(1rem, 0.66fr)) 1.9rem;
     gap: 0.18rem;
     font-size: 0.78rem;
   }
@@ -517,10 +516,9 @@ table td:first-child .link {
 }
 @media (max-width: 370px) {
   .armor-grid {
-    grid-template-columns: minmax(3rem, 1.2fr) 1.7rem 2rem repeat(
-        6,
-        minmax(0.8rem, 0.6fr)
-      ) 1.65rem;
+    grid-template-columns:
+      minmax(3rem, 1.2fr) 1.7rem 2rem repeat(6, minmax(0.8rem, 0.6fr))
+      1.65rem;
   }
   .ammo-panel th .link svg {
     display: none;

@@ -4,6 +4,26 @@ import { ranks, type Rank, type Profile } from "./model";
 import { useStore } from "./store";
 export const num = (n: number) => n.toLocaleString("ja-JP");
 
+// Keep tab navigation and scrollIntoView clear of wrapping, sticky controls.
+// React removes the measurement together with the bar on page changes.
+function barSize(property: string) {
+  return (bar: HTMLElement | null) => {
+    if (!bar) return;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(([entry]) => {
+      root.setProperty(property, entry.borderBoxSize[0].blockSize + "px");
+    });
+    observer.observe(bar, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      root.removeProperty(property);
+    };
+  };
+}
+export const toolbarSize = barSize("--toolbar-size");
+export const bulkSize = barSize("--bulk-size");
+export const raidIndexSize = barSize("--raid-index-size");
+
 export function HelpButton() {
   const [open, setOpen] = useState(false);
   return (

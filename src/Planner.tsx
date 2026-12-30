@@ -37,7 +37,7 @@ import {
   type Task,
 } from "./model";
 import { useStore } from "./store";
-import { Controls, Faction, num } from "./ui";
+import { Controls, Faction, num, raidIndexSize, toolbarSize } from "./ui";
 import { TaskRow } from "./Tasks";
 import { AccessBadge, GoalKeys, KeyOverview } from "./Keys";
 import { RaidSupplies } from "./Supplies";
@@ -589,8 +589,10 @@ export function Home() {
         : "出撃可能なマップに未達成の目標がありません";
   const starting = !p.setup && !Object.keys(p.status).length;
   // A player may activate the last starter task below the fold on a phone.
-  // Show the new recommendation, not the previous scroll position.
-  useLayoutEffect(() => window.scrollTo(0, 0), [starting]);
+  // scrollTo may return a Promise. React would call it as cleanup on navigation.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [starting]);
   if (starting) return <Start available={available} />;
   return (
     <>
@@ -760,7 +762,7 @@ export function Raid() {
     items.filter(([k]) => p.packed.includes(plan.map.id + k)).length;
   return (
     <>
-      <div className="raid-bar between wrap">
+      <div className="raid-bar between wrap" ref={toolbarSize}>
         <Controls />
         <div className="raid-actions row">
           <button onClick={() => go("マップ")}>
@@ -785,7 +787,7 @@ export function Raid() {
           </button>
         </div>
       </div>
-      <div className="raid-index">
+      <div className="raid-index" ref={raidIndexSize}>
         <h2>
           {plan.map.name}
           <small>{entries.length} タスク選択</small>

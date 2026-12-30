@@ -39,7 +39,7 @@ import { GoalKeys } from "./Keys";
 import { ref as refId, unlocksRef } from "./ref";
 import { winterNews } from "./season";
 import { useStore, noFilters, type TaskFilters, type Plan } from "./store";
-import { num, SearchBox } from "./ui";
+import { bulkSize, num, SearchBox, toolbarSize } from "./ui";
 import { matchesQuery } from "./search";
 
 const statusOptions = Object.keys(labels) as (keyof typeof labels)[];
@@ -334,6 +334,12 @@ export function Tasks({
     more(60);
     window.scrollTo(0, 0);
   };
+  // The expanded controls unstick to leave room for results on small screens.
+  function toggleTools(panel: "filters" | "states") {
+    expand(panel === "filters" && !expanded);
+    showAllStates(panel === "states" && !showStates);
+    window.scrollTo(0, 0);
+  }
   const clearFilters = () => update({ ...noFilters, q });
   const pre = ancestors(c.tasks, p, checked);
   const addToPlan = forPlan && map === plan.map.id;
@@ -398,7 +404,7 @@ export function Tasks({
           </button>
         </div>
       )}
-      <div className="tasks-controls">
+      <div className="tasks-controls" ref={toolbarSize}>
         <div className="filter-bar">
           <SearchBox
             q={q}
@@ -408,7 +414,7 @@ export function Tasks({
           <button
             className={"filter-toggle" + (extra ? " on" : "")}
             aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
+            onClick={() => toggleTools("filters")}
           >
             <SlidersHorizontal size={16} />
             絞り込み{extra ? " " + extra : ""}
@@ -498,7 +504,7 @@ export function Tasks({
             aria-label={
               showStates ? "状態の一覧を閉じる" : "すべての状態を表示"
             }
-            onClick={() => showAllStates(!showStates)}
+            onClick={() => toggleTools("states")}
           >
             {showStates ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
           </button>
@@ -620,17 +626,14 @@ export function Tasks({
         <button
           className="mobile-sort"
           aria-expanded={expanded}
-          onClick={() => {
-            expand(!expanded);
-            window.scrollTo(0, 0);
-          }}
+          onClick={() => toggleTools("filters")}
         >
           <ArrowUpDown size={14} />
           {order.by ? taskSortLabels[order.by] : "並べ替え"}
         </button>
       </div>
       {!!checked.length && (
-        <div className="bulk row wrap">
+        <div className="bulk row wrap" ref={bulkSize}>
           <b>
             {checked.length} 件選択
             {outside > 0 && "（表示対象外 " + outside + " 件）"}

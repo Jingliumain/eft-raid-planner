@@ -4,7 +4,9 @@
 
 Escape from Tarkov で次のレイドを決めるための日本語 Web アプリです。進行中のタスクをマップ別にまとめ、持ち込む物と現地の目標を表示します。個人制作の非公式ツールです。
 
-**Web版 v0.3.0**　[変更前後のスクリーンショットと改善内容](docs/ui-review.md)
+**Web版 v0.3.1**　[変更前後のスクリーンショットと改善内容](docs/ui-review.md)
+
+v0.3.0 で Chrome の画面切り替え時に何も表示されなくなる問題を修正しました。更新するには、オンラインで一度開き、このアプリのタブと PWA をすべて閉じてから開き直してください。「設定」の Web 版の表示が v0.3.1 になれば更新済みです。進捗を保持するため、サイトデータは削除しないでください。
 
 初めての方は、ゲームで Shooting Cans を受注したら初回画面で「進行中に」を押してください。「次の出撃」に Ground Zero が現れます。出発前は「出撃プランへ」、プレイ中は「レイド表示」、帰還後は旗のボタンから進捗を記録できます。
 
@@ -120,7 +122,7 @@ npm run test:pages
 npm run preview:pages
 ```
 
-`npm run test:pages` は PWA の保存・復元、オフライン起動と、複数画面幅での出撃準備から帰還後までの操作を確認します。
+`npm run test:pages` は PWA の保存・復元、オフライン起動と、複数画面幅での出撃準備から帰還後までの操作を確認します。インストール済みの Google Chrome で検証する場合は環境変数 `TEST_CHROME=1` を指定してください。
 
 PWA のプレビューは表示された URL の `/eft-raid-planner/` を開きます。GitHub Actions は main の更新時にテストを実行し、`dist-pages/` のみ GitHub Pages にデプロイします。Windows版では `npm run tauri dev` と `npm run tauri build -- --bundles nsis` を使用します。
 

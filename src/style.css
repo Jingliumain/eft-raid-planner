@@ -72,7 +72,11 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 html {
-  scroll-padding-top: calc(var(--header) + 8px);
+  --sticky-top: calc(var(--header) + env(safe-area-inset-top));
+  --sticky-tools: var(--toolbar-size, 0px);
+  scroll-padding-top: calc(
+    var(--sticky-top) + var(--sticky-tools) + var(--bulk-size, 0px) + 8px
+  );
   scroll-padding-bottom: calc(var(--bottom) + 8px);
 }
 section,

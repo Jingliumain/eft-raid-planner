@@ -30,8 +30,29 @@ export async function testJourney(
     );
     await button("元に戻す").click();
   };
-  await page.setViewportSize({ width: 1366, height: 768 });
+  // From mid-list the expanded filters must not disappear above the screen.
+  await page.setViewportSize({ width: 320, height: 560 });
   await nav("タスク");
+  const first = page.locator(".catalog-row").first();
+  await first.locator("input").check();
+  await page.locator(".bulk").waitFor();
+  for (const toggle of [".filter-toggle", ".state-toggle"]) {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    assert((await page.evaluate(() => scrollY)) > 0);
+    await page.locator(toggle).click();
+    const top = await page.locator(".tasks-controls").boundingBox();
+    assert(top && top.y >= 0 && top.y + top.height < 560);
+    await page.locator(toggle).click();
+  }
+  await first.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  const selected = await page.locator(".bulk").boundingBox();
+  const rowStart = await first.boundingBox();
+  assert(
+    selected && rowStart && rowStart.y >= selected.y + selected.height,
+    "The selected row is hidden under the bulk actions",
+  );
+  await button("解除").click();
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.keyboard.press("/");
   assert(await search.evaluate((el) => el === document.activeElement));
   const query = "ＣＡＮＳ　shooting";

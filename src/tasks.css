@@ -70,7 +70,7 @@
 }
 .tasks-controls {
   position: sticky;
-  top: calc(var(--header) + env(safe-area-inset-top));
+  top: var(--sticky-top);
   z-index: 5;
   background: var(--panel);
   padding-top: var(--pad);
@@ -120,7 +120,7 @@
   display: flex;
   position: sticky;
   z-index: 6;
-  top: calc(var(--header) + env(safe-area-inset-top) + 8.3rem);
+  top: calc(var(--sticky-top) + var(--sticky-tools));
   padding: 0.56rem 0.8rem;
   background: #303a3e;
   font-size: 0.9rem;
@@ -504,14 +504,19 @@
   .catalog-row .row-detail {
     grid-column: 6;
   }
-  .bulk {
-    top: calc(var(--header) + env(safe-area-inset-top) + 8rem);
-  }
   .tasks-controls:has(.expanded) {
     position: static;
   }
-  .tasks-controls:has(.expanded) ~ .bulk {
-    top: calc(var(--header) + env(safe-area-inset-top) + 0.5rem);
+  html:has(.tasks-controls .expanded) {
+    --sticky-tools: 0px;
+  }
+}
+@media (max-height: 520px) {
+  .tasks-controls {
+    position: static;
+  }
+  html:has(.tasks-panel) {
+    --sticky-tools: 0px;
   }
 }
 @media (max-width: 800px) {
@@ -530,7 +535,8 @@
   .tasks-panel .task-tip {
     margin: 0.33rem 0;
   }
-  .task-tip small {
+  .task-tip small,
+  .task-sort small {
     display: none;
   }
   .task-tip:not(:has(.clear-extra)) .mobile-tip {
@@ -666,5 +672,25 @@
   }
   .taskrow .tag {
     font-size: 0.68rem;
+  }
+}
+@media (max-width: 380px) {
+  .tasks-panel .search {
+    padding-inline: 0.55rem;
+  }
+  .filter-bar:has(.clear-query) :is(.search, .filter-toggle) svg {
+    display: none;
+  }
+  .tasks-panel .search input::placeholder {
+    font-size: 0.9rem;
+  }
+  .tasks-panel .filter-toggle {
+    padding-inline: 0.6rem;
+  }
+  .bulk {
+    gap: 0.35rem;
+  }
+  .bulk button {
+    padding-inline: 0.44rem;
   }
 }
