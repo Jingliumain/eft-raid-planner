@@ -237,3 +237,56 @@ test("make room for exit signs without shifting the exit point", () => {
   assert(Math.abs(goal.x - exit.x) >= 35 || Math.abs(goal.y - exit.y) >= 33);
   assert.deepEqual(other, free);
 });
+
+test("overview keeps numbered markers away from the map edges and controls", () => {
+  const origins = [
+    { x: 5, y: 30 },
+    { x: 10, y: 32 },
+    { x: 115, y: 145 },
+  ];
+  const usable = ({ x, y }: { x: number; y: number }) =>
+    x >= 20 && x <= 138 && y >= 26 && y <= 105;
+  const layout = { markers: [], exitRadius: 17, visible: usable };
+  const positions = spread(origins, 31, [], 16, layout);
+  assert(positions.every(usable));
+  assert.equal(positions.length, origins.length);
+  // A crowded map must not loop forever if no preferred position exists.
+  assert.deepEqual(
+    spread(origins, 31, [], 16, { ...layout, visible: () => false }),
+    spread(origins, 31, [], 16),
+  );
+});
+
+test("only reserve space above groups and below individual floor labels", () => {
+  const layout = {
+    markers: [
+      { group: false, floor: false },
+      { group: true, floor: true },
+      { group: false, floor: false },
+    ],
+    exitRadius: 12,
+  };
+  const group = { x: 100, y: 100 };
+  const pins = spread(
+    [{ x: 100, y: 69 }, group, { x: 100, y: 131 }],
+    30,
+    [],
+    16,
+    layout,
+  );
+  assert.deepEqual(pins[0], { x: 100, y: 69 });
+  assert.notDeepEqual(pins[1], group);
+  assert(pins[1].y - pins[0].y >= 39);
+  assert(pins[2].y - pins[1].y >= 46 || Math.abs(pins[1].x - pins[2].x) >= 30);
+  const close = spread(
+    [
+      { x: 0, y: 0 },
+      { x: 0, y: 30 },
+    ],
+    30,
+    [],
+    16,
+    { ...layout, markers: [{ group: false, floor: false }] },
+  );
+  assert.equal(close[1].y, 30);
+});

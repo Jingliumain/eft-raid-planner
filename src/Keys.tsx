@@ -1,13 +1,14 @@
-import { Check, KeyRound } from "lucide-react";
+import { useState } from "react";
+import { Check, KeyRound, CircleHelp } from "lucide-react";
 import {
   type Objective,
   goalKeys,
-  haveKey,
   keyAccess,
   keyShopping,
   missingKeys,
   remaining,
 } from "./model";
+import { matchesQuery } from "./search";
 import { useStore } from "./store";
 
 const labels = {
@@ -50,7 +51,13 @@ export function KeyCheck({
         type="button"
         className="key-chip"
         aria-pressed={held}
-        aria-label={(item?.en || id) + " を所持"}
+        aria-label={
+          (item?.short || item?.name || id) +
+          " · " +
+          (held ? "所持" : "未所持") +
+          "　" +
+          (item?.en || id)
+        }
         title={(item?.name || id) + " · クリックで所持を変更"}
         onClick={toggle}
       >
@@ -172,6 +179,7 @@ function ShoppingRows({
 
 export function KeyOverview() {
   const { plan, p, set, go } = useStore();
+  const [explained, explain] = useState(false);
   const { ready, conditional, partial, candidates, map } = plan;
   const total = candidates.length,
     blocked = total - ready.length - conditional - partial;
@@ -191,8 +199,20 @@ export function KeyOverview() {
             {conditional > 0 && (
               <span className="access-conditional">場所次第 {conditional}</span>
             )}
-            <span className="access-partial">一部可 {partial}</span>
-            <span className="access-blocked">鍵待ち {blocked}</span>
+            {!!partial && (
+              <span className="access-partial">一部可 {partial}</span>
+            )}
+            {!!blocked && (
+              <span className="access-blocked">鍵待ち {blocked}</span>
+            )}
+            <button
+              className="link subtle explain-keys"
+              aria-label="鍵の判定について"
+              aria-expanded={explained}
+              onClick={() => explain(!explained)}
+            >
+              <CircleHelp size={16} />
+            </button>
           </div>
           <div className="access-bar" aria-hidden="true">
             <i className="access-ready" style={{ flex: ready.length }} />
@@ -205,7 +225,10 @@ export function KeyOverview() {
           {!filtered && ready.length > 0 && ready.length < total && (
             <button
               onClick={() =>
-                set({ map: map.id, chosen: ready.map((e) => e.task.id) })
+                set(
+                  { map: map.id, chosen: ready.map((e) => e.task.id) },
+                  "鍵OKの" + ready.length + "件を選択しました",
+                )
               }
             >
               鍵OKの{ready.length}件を選択
@@ -227,11 +250,13 @@ export function KeyOverview() {
           <button onClick={() => go("アイテム・鍵", "鍵")}>鍵を管理</button>
         </div>
       </div>
-      <small>
-        選択前の全件が対象です。進行可には鍵不要も含みます。一部可は、鍵が足りなくても別の目標を進められるタスクです。
-        {conditional > 0 &&
-          "「場所次第」は回収品が施錠された部屋に出た場合に鍵が必要です。"}
-      </small>
+      {explained && (
+        <small>
+          選択前の全件が対象です。進行可には鍵不要も含みます。一部可は、鍵が足りなくても別の目標を進められるタスクです。
+          {conditional > 0 &&
+            "「場所次第」は回収品が施錠された部屋に出た場合に鍵が必要です。"}
+        </small>
+      )}
       {groups.length > 0 && (
         <details className="missing-keys" key={map.id}>
           <summary>
@@ -273,7 +298,6 @@ function KeyNames({ groups }: { groups: Missing }) {
 
 export function KeyShopping({ query }: { query: string }) {
   const { c, p } = useStore();
-  const terms = query.toLowerCase().trim().split(/\s+/);
   const filter = (list: Missing) =>
     list.filter(({ ids, uses }) => {
       const text = [
@@ -287,10 +311,8 @@ export function KeyShopping({ query }: { query: string }) {
           task.en,
           ...c.maps.filter((m) => goal.maps.includes(m.id)).map((m) => m.name),
         ]),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return terms.every((term) => text.includes(term));
+      ].join(" ");
+      return matchesQuery(text, query);
     });
   const shopping = keyShopping(c, p),
     active = filter(shopping.active),
@@ -301,7 +323,7 @@ export function KeyShopping({ query }: { query: string }) {
       <p className="hint">
         未所持の鍵を用途別に確認できます。所持を記録するとリストから消えます。納品用は出撃の判定から外しています。FIR・必要数と使用回数は別に確認してください。
       </p>
-      <h3>進行中　{active.length}件</h3>
+      <h2>進行中　{active.length}件</h2>
       {active.length ? (
         <ShoppingRows groups={active} />
       ) : (
@@ -309,7 +331,7 @@ export function KeyShopping({ query }: { query: string }) {
       )}
       {conditional.length > 0 && (
         <>
-          <h3>出現場所によって必要な鍵　{conditional.length}件</h3>
+          <h2>出現場所によって必要な鍵　{conditional.length}件</h2>
           <ShoppingRows groups={conditional} />
         </>
       )}

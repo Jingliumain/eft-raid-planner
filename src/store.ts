@@ -1,27 +1,56 @@
-import { createContext, useContext } from "react";
-import type { Catalog, Entry, Mode, Profile, State, plans } from "./model";
+import { createContext, useContext, type RefObject } from "react";
+import type { Catalog, Mode, Profile, State, plans } from "./model";
 
 export const pages = [
   "次の出撃",
   "タスク",
-  "ストーリー",
   "出撃プラン",
   "マップ",
-  "弾薬",
+  "ストーリー",
   "アイテム・鍵",
+  "弾薬",
   "設定",
 ] as const;
 export type Page = (typeof pages)[number];
-type Plan = ReturnType<typeof plans>[number];
+export type MapTarget = { taskId: string; goalId?: string; number?: number };
+export type Destination =
+  State | "dialogue" | "鍵" | "here" | "briefing" | MapTarget;
+export type MapMemory = {
+  id: string;
+  floor: string;
+  view?: { center: [number, number]; zoom: number };
+  exits: boolean;
+  names: boolean;
+  doors: boolean;
+  route: boolean;
+  groupNearby: boolean;
+  tasksOpen: boolean;
+  scavMap: string;
+};
+export type TaskFilters = {
+  q: string;
+  state: string;
+  trader: string;
+  map: string;
+  kappa: boolean;
+};
+export const noFilters: TaskFilters = {
+  q: "",
+  state: "",
+  trader: "",
+  map: "",
+  kappa: false,
+};
+export type Plan = ReturnType<typeof plans>[number];
 type Store = {
   p: Profile;
   c: Catalog;
   mode: Mode;
-  set: (changes: Partial<Profile>) => void;
-  go: (page: Page, filter?: State | "dialogue" | "鍵") => void;
+  set: (changes: Partial<Profile>, notice?: string) => void;
+  go: (page: Page, destination?: Destination) => void;
   ranked: Plan[];
   plan: Plan;
-  entries: Entry[];
+  entries: Plan["entries"];
   choose: (id: string) => void;
   openTask: (id: string) => void;
   weapon: string;
@@ -31,6 +60,11 @@ type Store = {
   refresh: () => void;
   busy: boolean;
   inspect: (id: string) => void;
+  report: () => void;
+  briefing: boolean;
+  setBriefing: (enabled: boolean) => void;
+  mapMemory: RefObject<MapMemory | undefined>;
+  target?: MapTarget;
 };
 export const Ctx = createContext<Store>(null!);
 export const useStore = () => useContext(Ctx);

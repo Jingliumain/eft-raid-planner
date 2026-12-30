@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="780" height="290" viewBox="0 0 780 290" fill="none">
+  <defs>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" stroke="#97acac" opacity=".23"/>
+      <path d="M25 28h6m-3-3v6" stroke="#dcc49b" opacity=".5"/>
+    </pattern>
+    <path id="line" d="M-100 210C-60 205-40 211 3 185S81 149 132 168 192 194 238 172 265 130 319 112 370 99 395 78 407 51 447 50 497 74 551 65 622 36 641 7 679-29 717-23 744 0 824-34"/>
+    <g id="band">
+      <use xlink:href="#line"/><use xlink:href="#line" x="7" y="9"/>
+      <use xlink:href="#line" x="12" y="17"/><use xlink:href="#line" x="21" y="25"/>
+      <use xlink:href="#line" x="27" y="31" stroke-width="1.4"/>
+    </g>
+  </defs>
+  <path fill="url(#grid)" d="M0 0h780v290H0z"/>
+  <g stroke="#d0ad72" stroke-width=".6" opacity=".44">
+    <use xlink:href="#band" x="-12" y="-128"/><use xlink:href="#band" x="-29" y="-73"/>
+    <use xlink:href="#band" x="-13" y="-39"/><use xlink:href="#band"/>
+    <use xlink:href="#band" x="16" y="45"/><use xlink:href="#band" x="43" y="89"/>
+    <use xlink:href="#band" x="35" y="148"/><use xlink:href="#band" x="28" y="203"/>
+    <use xlink:href="#band" x="60" y="240"/>
+  </g>
+</svg>

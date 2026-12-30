@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { response } from "./fixtures";
+import { testJourney } from "./journey";
 
 const live = process.env.PAGES_URL;
 const base = live || "http://127.0.0.1:4180/eft-raid-planner/";
@@ -29,8 +30,11 @@ if (!live)
 let page = await context.newPage();
 const button = (name: string) =>
   page.getByRole("button", { name, exact: true });
-const nav = (name: string) =>
-  page.locator("nav button").filter({ hasText: name }).click();
+const nav = async (name: string) => {
+  const tab = page.locator("nav:visible button").filter({ hasText: name });
+  if (!(await tab.count())) await button("その他").click();
+  await tab.click();
+};
 const fit = async () =>
   assert(
     await page.evaluate(
@@ -92,6 +96,7 @@ try {
   await nav("次の出撃");
   await button("進捗を登録").click();
   if (!live) {
+    await button("絞り込み").click();
     const locations = () => page.locator(".task-location").allInnerTexts();
     await button("場所で並べ替え").click();
     assert.deepEqual(await locations(), [
@@ -199,6 +204,7 @@ try {
     const label = page.locator(".exit-name");
     await label.waitFor();
     assert.equal(await label.innerText(), "Exit");
+    await button("表示設定").click();
     await button("脱出地点名").click();
     await label.waitFor({ state: "hidden" });
     assert(await page.locator(".exit-pin").isVisible());
@@ -211,10 +217,12 @@ try {
       .filter({ hasText: "Exit" })
       .waitFor();
     await page.locator(".leaflet-popup-close-button").click();
+    await button("表示設定").click();
     await button("脱出候補").click();
     assert.equal(await page.locator(".exit-pin, .exit-list").count(), 0);
     assert(await button("脱出地点名").isDisabled());
     await button("脱出候補").click();
+    await page.keyboard.press("Escape");
     await fit();
   }
   await button("階別図").click();
@@ -239,6 +247,7 @@ try {
   await page.getByText("復元しました").waitFor();
   await page.reload();
   await page.locator(".entry").filter({ hasText: "Shooting Cans" }).waitFor();
+  if (!live) await testJourney(page, nav, download);
   assert.deepEqual(errors, []);
   console.log(
     "PWA OK",

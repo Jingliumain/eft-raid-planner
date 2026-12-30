@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { floorImage, FloorMaps } from "./FloorMaps";
@@ -24,19 +24,16 @@ import {
   Maximize,
   Minimize,
   ListChecks,
+  SlidersHorizontal,
+  MonitorPlay,
+  Flag,
   X,
 } from "lucide-react";
 
+import { colors, routePins } from "./route";
+import { BriefGoals, BriefingHeader } from "./Briefing";
+
 type Exit = ReturnType<typeof exitDetails>[number];
-type Pin = Point & {
-  taskId: string;
-  title: string;
-  goal: string;
-  goalId: string;
-  pickup: boolean;
-  index: number;
-  level?: string;
-};
 
 // Leaflet positions the centre of the tooltip on the marker. Move it above
 // or below the pin without panning the map or overflowing the compact map.
@@ -106,15 +103,6 @@ function pinText(
   }
   return box;
 }
-const colors = [
-  "#ffd181",
-  "#8de5ff",
-  "#b5f094",
-  "#c5a3ff",
-  "#ff9890",
-  "#ffaddd",
-];
-
 function markerBody(
   value: string,
   size: number,
@@ -134,6 +122,15 @@ function markerBody(
   return body;
 }
 
+// Leaflet takes CSS pixels, whereas the surrounding labels follow the
+// root font size. Increase both the icon and its collision area on large
+// displays. Keep the baseline tap targets at smaller sizes.
+const pinScale = () =>
+  Math.max(
+    1,
+    parseFloat(getComputedStyle(document.documentElement).fontSize) / 16,
+  );
+
 export function MapView({
   area,
   entries,
@@ -149,24 +146,120 @@ export function MapView({
 }) {
   const ref = useRef<HTMLDivElement>(null),
     reset = useRef<() => void>(() => {});
-  const [floor, setFloor] = useState(""),
-    [doors, setDoors] = useState(false),
-    [exits, setExits] = useState(!compact),
-    [scavMap, setScavMap] = useState(""),
-    [names, setNames] = useState(true),
-    [groupNearby, setGroupNearby] = useState(true),
-    [route, setRoute] = useState(true),
+  const { plan, p, choose, openTask, report, target, briefing, go, mapMemory } =
+    useStore();
+  const memory =
+    !compact && mapMemory.current?.id === area.id
+      ? mapMemory.current
+      : undefined;
+  const [floor, setFloor] = useState(memory?.floor ?? ""),
+    [doors, setDoors] = useState(memory?.doors ?? false),
+    [exits, setExits] = useState(memory?.exits ?? !compact),
+    [scavMap, setScavMap] = useState(memory?.scavMap ?? ""),
+    [names, setNames] = useState(memory?.names ?? true),
+    [groupNearby, setGroupNearby] = useState(memory?.groupNearby ?? true),
+    [route, setRoute] = useState(memory?.route ?? true),
     [msg, setMsg] = useState("");
   const atlas = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
+  // Offline/update alerts and seasonal notices can take several lines.
+  // Size the map from its real document position, even after an alert wraps.
+  useLayoutEffect(() => {
+    if (compact || briefing || full) return;
+    const surface = atlas.current!;
+    const wrap = surface.parentElement!;
+    const content = surface.closest(".map-page")!;
+    const measure = () => {
+      const top =
+        Math.ceil(surface.getBoundingClientRect().top + window.scrollY) + "px";
+      if (wrap.style.getPropertyValue("--map-start") !== top)
+        wrap.style.setProperty("--map-start", top);
+    };
+    measure();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    observer.observe(content);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+      wrap.style.removeProperty("--map-start");
+    };
+  }, [compact, briefing, full, area.id]);
   const [compare, setCompare] = useState(false);
-  const { plan, p, choose, openTask } = useStore();
+  const [layers, setLayers] = useState(false);
+  const tools = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!layers) return;
+    const outside = (event: PointerEvent) => {
+      if (!tools.current?.contains(event.target as Node)) setLayers(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        event.stopPropagation();
+        setLayers(false);
+        toggle.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [layers]);
   const [tasksOpen, setTasksOpen] = useState(
     () =>
       !compact &&
-      plan.candidates.length > 0 &&
-      window.matchMedia("(min-width: 1280px)").matches,
+      (memory?.tasksOpen !== undefined
+        ? memory.tasksOpen && matchMedia("(min-width: 850px)").matches
+        : plan.candidates.length > 0 &&
+          matchMedia("(min-width: 1140px)").matches),
   );
+  useEffect(() => {
+    if (!compact)
+      mapMemory.current = {
+        id: area.id,
+        floor,
+        doors,
+        exits,
+        names,
+        groupNearby,
+        route,
+        tasksOpen,
+        scavMap,
+        view:
+          mapMemory.current?.id === area.id
+            ? mapMemory.current.view
+            : undefined,
+      };
+  }, [
+    compact,
+    area.id,
+    floor,
+    doors,
+    exits,
+    names,
+    groupNearby,
+    route,
+    tasksOpen,
+    scavMap,
+    mapMemory,
+  ]);
+  useEffect(() => {
+    if (compact) return;
+    const small = matchMedia("(max-width: 849px)");
+    const resize = () => {
+      if (small.matches) setTasksOpen(false);
+    };
+    small.addEventListener("change", resize);
+    return () => small.removeEventListener("change", resize);
+  }, [compact]);
   const openTasks = useRef<HTMLButtonElement>(null);
   const closeTasks = useRef<HTMLButtonElement>(null);
   function dismissTasks() {
@@ -176,7 +269,7 @@ export function MapView({
     );
   }
   useEffect(() => {
-    if (!tasksOpen) return;
+    if (!tasksOpen || briefing) return;
     closeTasks.current?.focus({ preventScroll: true });
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector("dialog[open]"))
@@ -184,59 +277,29 @@ export function MapView({
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [tasksOpen]);
+  }, [tasksOpen, briefing]);
   const [frame, setFrame] = useState<L.LatLngBounds>();
+  const [scale, updateScale] = useState(pinScale);
+  useEffect(() => {
+    const resize = () => updateScale(pinScale());
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const g = area.geometry;
   const levels = useMemo(() => floors(g, area.slug), [g, area.slug]);
   const chosen = levels.find((f) => f.id === floor);
   const background = chosen?.svg;
   const showFloors = !compact && levels.length > 0;
-  const data = useMemo(() => {
-    const points: Pin[] = [];
-    entries.forEach(({ task, goals }, index) =>
-      goals.forEach((o) => {
-        for (const p of o.points.filter((p) => p.map === area.id)) {
-          if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
-          const level = locateFloor(levels, p)?.id;
-          if (
-            !points.some(
-              (a) =>
-                a.index === index &&
-                a.goalId === o.id &&
-                a.x === p.x &&
-                a.z === p.z &&
-                a.y === p.y,
-            )
-          )
-            points.push({
-              ...p,
-              taskId: task.id,
-              title: task.name,
-              goal: o.text,
-              goalId: o.id,
-              pickup: o.type === "findQuestItem" || o.type === "findItem",
-              index,
-              level,
-            });
-        }
-      }),
-    );
-    const ordered: Pin[] = [];
-    while (points.length) {
-      const last = ordered.at(-1);
-      if (last)
-        points.sort(
-          (a, b) =>
-            Math.hypot(a.x - last.x, a.z - last.z) -
-            Math.hypot(b.x - last.x, b.z - last.z),
-        );
-      ordered.push(points.shift()!);
-    }
-    return ordered;
-  }, [entries, area, levels]);
+  const data = useMemo(
+    () => routePins(entries, area, levels),
+    [entries, area, levels],
+  );
   const pointsKey = JSON.stringify(data);
   const nearby = useMemo(() => nearbyCandidates(data), [data]);
+  const previousArea = useRef(area.id);
   useEffect(() => {
+    if (previousArea.current === area.id) return;
+    previousArea.current = area.id;
     setFloor("");
     setCompare(false);
     setScavMap("");
@@ -293,11 +356,15 @@ export function MapView({
     map.fitBounds(
       bounds,
       compact
-        ? { padding: [12, 12], animate: false }
+        ? {
+            paddingTopLeft: [16, 16],
+            paddingBottomRight: [16, narrow ? 54 : 26],
+            animate: false,
+          }
         : {
-            paddingTopLeft: [12, 50],
+            paddingTopLeft: [narrow ? 26 : 18, 50],
             paddingBottomRight: [
-              showFloors && !narrow ? 58 : 12,
+              showFloors && !narrow ? 64 : narrow ? 26 : 18,
               showFloors && narrow ? 92 : 38,
             ],
             animate: false,
@@ -311,6 +378,7 @@ export function MapView({
       minZoom: -5,
       maxZoom: 6,
       zoomSnap: 0.05,
+      trackResize: false,
       zoomControl: !compact,
       attributionControl: false,
       scrollWheelZoom: !compact,
@@ -336,19 +404,26 @@ export function MapView({
     map.on("moveend", () => {
       if (activeTip) placeTip(map, activeTip);
     });
-    let overviewZoom: number;
+    let overviewZoom: number, overviewCenter: L.LatLng;
+    const overview = () =>
+      map.getZoom() === overviewZoom &&
+      map.project(map.getCenter()).distanceTo(map.project(overviewCenter)) < 2;
     const fit = () => {
       fitView(map);
       overviewZoom = map.getZoom();
+      overviewCenter = map.getCenter();
     };
     const fullscreenChanged = () =>
       setFull(document.fullscreenElement === atlas.current);
     document.addEventListener("fullscreenchange", fullscreenChanged);
     reset.current = fit;
     fit();
+    const saved = memory?.view;
+    if (saved && !target)
+      map.setView(saved.center, saved.zoom, { animate: false });
     const ro = new ResizeObserver(() => {
       const refit =
-        map.getZoom() === overviewZoom &&
+        overview() &&
         !popup &&
         !map
           .getSize()
@@ -361,6 +436,15 @@ export function MapView({
     return () => {
       document.removeEventListener("fullscreenchange", fullscreenChanged);
       ro.disconnect();
+      if (!compact && mapMemory.current?.id === area.id) {
+        const { lat, lng } = map.getCenter();
+        mapMemory.current.view = overview()
+          ? undefined
+          : {
+              center: [lat, lng],
+              zoom: map.getZoom(),
+            };
+      }
       map.remove();
       mapRef.current = null;
     };
@@ -368,7 +452,6 @@ export function MapView({
   }, [area.id, compact]);
   useEffect(() => {
     const map = mapRef.current!;
-    reset.current = () => fitView(map);
     const images = L.layerGroup().addTo(map);
     let alive = true,
       blob = "";
@@ -400,7 +483,7 @@ export function MapView({
       if (blob) URL.revokeObjectURL(blob);
     };
   }, [area.id, compact, g, bounds, levels, background]);
-  const comparing = showFloors && compare;
+  const comparing = showFloors && compare && !briefing;
   useEffect(() => {
     if (!comparing) return;
     const map = mapRef.current!;
@@ -474,7 +557,7 @@ export function MapView({
       return {
         autoPanPaddingTopLeft: L.point(
           10,
-          compact ? 12 : width <= 375 ? 96 : 80,
+          compact ? 12 : width <= 390 ? 96 : 80,
         ),
         autoPanPaddingBottomRight: !showFloors
           ? L.point(10, 24)
@@ -483,6 +566,7 @@ export function MapView({
             : L.point(72, 24),
       };
     }
+    const diameter = (size: number) => Math.round((size * scale) / 2) * 2;
     function dot(
       p: Point,
       color: string,
@@ -519,6 +603,7 @@ export function MapView({
               }
             : undefined,
         );
+      size = diameter(size);
       const body = markerBody(
         value,
         size,
@@ -539,7 +624,7 @@ export function MapView({
       const location = L.latLng(xy(p));
       const marker = L.marker(location, {
         icon,
-        zIndexOffset: exit ? 2000 : size * 100,
+        zIndexOffset: exit ? 2000 : number ? 2600 : 1600,
       })
         .bindTooltip(content(), {
           className: "pin-info",
@@ -559,7 +644,14 @@ export function MapView({
           .getElement()
           ?.setAttribute(
             "aria-label",
-            [title, detail, note].filter(Boolean).join(" · "),
+            [
+              value + (number && !compact ? level?.label || "" : ""),
+              title,
+              detail,
+              note,
+            ]
+              .filter(Boolean)
+              .join(" · "),
           );
       });
       marker.on("popupopen", () => {
@@ -634,7 +726,7 @@ export function MapView({
       const level = levels.find((f) => f.id === first.level)?.label;
       const body = markerBody(
         String(numbers[0]),
-        28,
+        diameter(28),
         first.color,
         compact ? undefined : level,
       );
@@ -646,7 +738,7 @@ export function MapView({
         icon: L.divIcon({
           className: "pin goal-pin goal-group",
           html: body,
-          iconSize: [28, 28],
+          iconSize: [diameter(28), diameter(28)],
         }),
         zIndexOffset: 2800,
       }).bindTooltip(
@@ -667,7 +759,9 @@ export function MapView({
           .getElement()
           ?.setAttribute(
             "aria-label",
-            [pin.title, summary, level, label].filter(Boolean).join(" · "),
+            [body.textContent, pin.title, summary, level, label]
+              .filter(Boolean)
+              .join(" · "),
           ),
       );
       const expand = () => {
@@ -729,12 +823,49 @@ export function MapView({
       const occupied = Array.from(exitPins.current.values())
         .filter((marker) => pins.hasLayer(marker))
         .map((marker) => map.latLngToLayerPoint(marker.getLatLng()));
-      const positions = spread(
-        anchors,
-        collapsed.size ? 38 : 31,
-        occupied,
-        showFloors && !id ? 16 : 0,
-      );
+      // Only constrain a fitted overview. A zoomed map can have hundreds of
+      // points outside its viewport and must keep them at their real locations.
+      const view = map.getContainer().getBoundingClientRect();
+      const controls = Array.from(
+        map
+          .getContainer()
+          .parentElement!.querySelectorAll(
+            ".task-toggle,.map-expand,.leaflet-control-zoom,.fit,.compare-toggle,.floor-rail,.credit",
+          ),
+        (el) => el.getBoundingClientRect(),
+      ).filter((r) => r.width && r.height);
+      const offset = map.containerPointToLayerPoint([0, 0]);
+      const badge = showFloors && !id ? Math.ceil(16 * scale) : 0;
+      const positions = spread(anchors, diameter(30), occupied, badge, {
+        exitRadius: view.width <= 500 ? 12 : Math.ceil(17 * scale),
+        markers: goals.map((m) => {
+          const group = !!m.number && collapsed.has(m.number);
+          return { group, floor: !!m.level };
+        }),
+        visible: map.getBounds().contains(bounds)
+          ? (point, box) => {
+              const x = point.x - offset.x + view.left,
+                y = point.y - offset.y + view.top;
+              const left = x - box.left,
+                right = x + box.right,
+                top = y - box.top,
+                bottom = y + box.bottom;
+              return (
+                left >= view.left &&
+                right <= view.right &&
+                top >= view.top &&
+                bottom <= view.bottom &&
+                controls.every(
+                  (r) =>
+                    right < r.left ||
+                    left > r.right ||
+                    bottom < r.top ||
+                    top > r.bottom,
+                )
+              );
+            }
+          : undefined,
+      });
       if (route && goals.length > 1)
         L.polyline(
           goals.map((m) => m.location),
@@ -775,7 +906,10 @@ export function MapView({
       zoom = map.getZoom();
       draw(selected);
     };
+    let frame = 0;
     const resized = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => draw(selected));
       const padding = popupPadding();
       for (const { marker } of markers)
         Object.assign(marker.getPopup()!.options, padding);
@@ -786,6 +920,7 @@ export function MapView({
     return () => {
       map.off("moveend resize", placeNames);
       exitPins.current.clear();
+      cancelAnimationFrame(frame);
       map.off("resize", resized);
       map.off("zoomend", reposition);
       lines.remove();
@@ -806,6 +941,7 @@ export function MapView({
     xy,
     levels,
     candidates,
+    scale,
   ]);
   useEffect(() => {
     filterPins.current(floor);
@@ -816,11 +952,31 @@ export function MapView({
   function focusPoint(p: Point, number?: number) {
     const id = locateFloor(levels, p)?.id || "";
     const map = mapRef.current!;
-    map.getContainer().scrollIntoView({ block: "center" });
+    if (!briefing && !document.fullscreenElement) {
+      const box = map.getContainer().getBoundingClientRect();
+      if (box.top < 0 || box.bottom > innerHeight)
+        map.getContainer().scrollIntoView({ block: "center" });
+    }
     map.setView(xy(p), Math.max(3, map.getZoom()), { animate: false });
     setFloor(id);
     filterPins.current(id, number);
   }
+  // A shortcut is a one-off request. Pan once and leave subsequent manual
+  // zoom, floor and task changes under the player’s control.
+  useEffect(() => {
+    if (compact || !target) return;
+    const n = data.findIndex(
+      (pin, i) =>
+        pin.taskId === target.taskId &&
+        (!target.goalId || pin.goalId === target.goalId) &&
+        (!target.number || target.number === i + 1),
+    );
+    if (n < 0) return;
+    setCompare(false);
+    if (atlas.current && atlas.current.clientWidth <= 790) setTasksOpen(false);
+    const frame = requestAnimationFrame(() => focusPoint(data[n], n + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [target, compact]);
   // Only sort the drawer. Pins, route numbers and colours use the original indices.
   const pinIndices = new Map(entries.map(({ task }, i) => [task.id, i]));
   const drawerTasks = tasksOpen
@@ -838,57 +994,106 @@ export function MapView({
     : [];
   return (
     <div className={"mapwrap " + (compact ? "small" : "")}>
-      {!compact && (
-        <div className="row wrap map-tools">
+      {!compact && !briefing && (
+        <div
+          ref={tools}
+          className={"row wrap map-tools" + (layers ? " show-layers" : "")}
+        >
           {controls}
-          {(
-            [
-              [exits, setExits, "脱出候補"],
-              [names && exits, setNames, "脱出地点名", !exits],
-              [doors, setDoors, "鍵の場所"],
-              [route, setRoute, "巡回順"],
-            ] as const
-          ).map(([on, set, title, disabled]) => (
+          <button
+            className="layer-toggle"
+            ref={toggle}
+            aria-controls="map-layers"
+            aria-expanded={layers}
+            aria-label="表示設定"
+            title="表示設定"
+            onClick={() => setLayers(!layers)}
+          >
+            <SlidersHorizontal size={17} />
+            <span>表示設定</span>
+          </button>
+          <div
+            className="layers row wrap"
+            id="map-layers"
+            role="group"
+            aria-label="地図の表示項目"
+          >
+            {(
+              [
+                [exits, setExits, "脱出候補"],
+                [names && exits, setNames, "脱出地点名", !exits],
+                [doors, setDoors, "鍵の場所"],
+                [route, setRoute, "巡回順"],
+              ] as const
+            ).map(([on, set, title, disabled]) => (
+              <button
+                key={title}
+                disabled={disabled}
+                aria-pressed={on}
+                className={on ? "on" : ""}
+                onClick={() => set(!on)}
+              >
+                {title}
+              </button>
+            ))}
+            {nearby.length > 0 && (
+              <button
+                aria-pressed={groupNearby}
+                className={groupNearby ? "on" : ""}
+                onClick={() => setGroupNearby(!groupNearby)}
+              >
+                近い候補をまとめる
+              </button>
+            )}
+            {season && scav.length > 0 && exits && (
+              <button
+                className={showScav ? "on" : ""}
+                aria-pressed={showScav}
+                onClick={() => setScavMap(showScav ? "" : area.id)}
+              >
+                {showScav ? "PMCの出口に戻す" : "Scavの出口を見る"}
+              </button>
+            )}
+            {area.wiki && (
+              <button onClick={() => external(area.wiki)}>
+                Wiki <ExternalLink size={13} />
+              </button>
+            )}
+          </div>
+          <div className="map-actions row">
             <button
-              key={title}
-              disabled={disabled}
-              aria-pressed={on}
-              className={on ? "on" : ""}
-              onClick={() => set(!on)}
+              className="view-raid"
+              aria-label="レイド表示"
+              onClick={() => {
+                setLayers(false);
+                go("マップ", "briefing");
+              }}
             >
-              {title}
+              <MonitorPlay size={17} />
+              レイド表示
             </button>
-          ))}
-          {nearby.length > 0 && (
-            <button
-              aria-pressed={groupNearby}
-              className={groupNearby ? "on" : ""}
-              onClick={() => setGroupNearby(!groupNearby)}
-            >
-              近い候補をまとめる
-            </button>
-          )}
-          {season && scav.length > 0 && exits && (
-            <button
-              className={showScav ? "on" : ""}
-              aria-pressed={showScav}
-              onClick={() => setScavMap(showScav ? "" : area.id)}
-            >
-              {showScav ? "PMCの出口に戻す" : "Scavの出口を見る"}
-            </button>
-          )}
-          {area.wiki && (
-            <button onClick={() => external(area.wiki)}>
-              Wiki <ExternalLink size={13} />
-            </button>
-          )}
+            {!!entries.length && (
+              <button
+                aria-label="レイド結果を記録"
+                title="レイド結果を記録"
+                onClick={() => {
+                  setLayers(false);
+                  report();
+                }}
+              >
+                <Flag size={16} />
+                <span>結果を記録</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
       {!compact &&
+        !briefing &&
         exits &&
         season &&
         (showScav || restrictedExits(area.slug)) && (
-          <p className="hint">
+          <p className="hint season-exits">
             {showScav ? (
               <>
                 <b className="gold">Scavの出口を表示中</b>　Friend’s Extract
@@ -900,7 +1105,15 @@ export function MapView({
           </p>
         )}
       <div className="atlas" ref={atlas}>
-        {!compact && tasksOpen && (
+        {briefing && (
+          <>
+            <BriefingHeader />
+            {!!entries.length && (
+              <BriefGoals data={data} levels={levels} focus={focusPoint} />
+            )}
+          </>
+        )}
+        {!compact && !briefing && tasksOpen && (
           <section
             className="map-drawer"
             id="active-quests"
@@ -944,7 +1157,17 @@ export function MapView({
                         checked={index >= 0}
                         onChange={() => choose(task.id)}
                       />
-                      <b className="grow">{task.name}</b>
+                      <b
+                        className="grow"
+                        style={{
+                          color:
+                            index >= 0
+                              ? colors[index % colors.length]
+                              : undefined,
+                        }}
+                      >
+                        {task.name}
+                      </b>
                       <AccessBadge access={access} />
                     </label>
                     {filtered && <small>「所持鍵のみ」で対象外</small>}
@@ -961,7 +1184,16 @@ export function MapView({
                               pin.goalId === o.id && (
                                 <button
                                   key={i}
-                                  aria-label={task.name + " · 地点" + (i + 1)}
+                                  aria-label={
+                                    task.name +
+                                    " · 地点" +
+                                    (i + 1) +
+                                    (pin.level
+                                      ? " · " +
+                                        (levels.find((f) => f.id === pin.level)
+                                          ?.label || "")
+                                      : "")
+                                  }
                                   style={{
                                     background: colors[index % colors.length],
                                   }}
@@ -995,7 +1227,9 @@ export function MapView({
                   <summary>その他の進行中　{otherTasks.length}件</summary>
                   {otherTasks.map((t) => (
                     <div className="drawer-task" key={t.id}>
-                      {t.name}
+                      <button className="link" onClick={() => openTask(t.id)}>
+                        {t.name}
+                      </button>
                     </div>
                   ))}
                 </details>
@@ -1009,7 +1243,7 @@ export function MapView({
           data-floor={floor || undefined}
         >
           <div ref={ref} className="mapcanvas" />
-          {!compact && (
+          {!compact && !briefing && (
             <button
               className="task-toggle"
               ref={openTasks}
@@ -1049,7 +1283,7 @@ export function MapView({
               {full ? <Minimize size={16} /> : <Maximize size={16} />}
             </button>
           )}
-          {showFloors && (
+          {showFloors && !briefing && (
             <button
               className="compare-toggle"
               aria-pressed={compare}
@@ -1130,7 +1364,7 @@ export function MapView({
           />
         )}
       </div>
-      {!compact && (
+      {!compact && !briefing && (
         <>
           {exits && !area.exits.length && (
             <p className="hint">
@@ -1188,10 +1422,12 @@ export function MapView({
               );
               return (
                 <section className="map-quest" key={task.id}>
-                  <h3>
+                  <h2>
                     <i style={{ background: color }} />
-                    {task.name}
-                  </h3>
+                    <button className="link" onClick={() => openTask(task.id)}>
+                      {task.name}
+                    </button>
+                  </h2>
                   {goals.map((goal) => {
                     const spots = pins.filter((a) => a.goalId === goal.id);
                     return (
@@ -1211,8 +1447,7 @@ export function MapView({
                                   aria-label={[
                                     a.title,
                                     a.goal,
-                                    "地点" + a.number,
-                                    floorName,
+                                    "地点" + a.number + floorName,
                                   ]
                                     .filter(Boolean)
                                     .join(" · ")}

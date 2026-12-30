@@ -52,10 +52,12 @@ export function RaidSupplies({
   return (
     <div className="raid-supplies">
       <Checklist section="bring" goods={bring} name={name} guns={guns} />
-      <Checklist section="collect" goods={collect} name={name} />
-      {conditions.length > 0 && (
-        <Checklist section="conditions" goods={conditions} name={name} />
-      )}
+      <div className="field-supplies">
+        <Checklist section="collect" goods={collect} name={name} />
+        {conditions.length > 0 && (
+          <Checklist section="conditions" goods={conditions} name={name} />
+        )}
+      </div>
     </div>
   );
 }
@@ -76,7 +78,11 @@ function Checklist({
   const keys = new Set(goods.map(([key]) => plan.map.id + key));
   const done = p.packed.filter((k) => keys.has(k)).length;
   return (
-    <section className={"panel raid-list " + section} aria-label={title}>
+    <section
+      id={section}
+      className={"panel raid-list " + section}
+      aria-label={title}
+    >
       <div className="between list-heading">
         <h2>
           <Icon aria-hidden="true" />
@@ -96,7 +102,10 @@ function Checklist({
               aria-label={title + "のチェックをリセット"}
               disabled={!done}
               onClick={() =>
-                set({ packed: p.packed.filter((k) => !keys.has(k)) })
+                set(
+                  { packed: p.packed.filter((k) => !keys.has(k)) },
+                  title + "のチェックを解除しました",
+                )
               }
             >
               <RotateCcw size={14} />
@@ -150,7 +159,13 @@ function Checklist({
                   {v.source.join(" · ")}
                   {isKey && (held.length ? " · 所持" : " · 未所持")}
                 </small>
-                <span className="clamp">{display}</span>
+                <span
+                  className={
+                    (display || "").length > 85 ? "clamp" : "supply-name"
+                  }
+                >
+                  {display}
+                </span>
               </span>
               {v.n > 1 && <b>× {v.n}</b>}
             </label>

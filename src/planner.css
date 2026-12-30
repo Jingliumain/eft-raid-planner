@@ -1,0 +1,1484 @@
+.raid-supplies {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+.raid-list {
+  container-type: inline-size;
+  --accent: var(--gold);
+}
+.raid-list.collect {
+  --accent: var(--mint);
+}
+.raid-list.conditions {
+  --accent: #accdea;
+}
+.raid-list h2 svg,
+.raid-list .list-count,
+.raid-list .fir {
+  color: var(--accent);
+}
+.list-heading h2 svg {
+  flex: none;
+}
+.list-heading .row {
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.list-count {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.list-heading button {
+  padding: 7px 9px;
+  gap: 5px;
+  font-size: 12px;
+}
+.raid-list .goal label {
+  cursor: pointer;
+  flex-wrap: nowrap;
+}
+.raid-list input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.raid-list .fir {
+  margin-right: 8px;
+}
+.raid-list .goal:last-child {
+  padding-bottom: 0;
+}
+@container (max-width: 390px) {
+  .list-heading button span {
+    display: none;
+  }
+  .list-heading h2 {
+    font-size: 15px;
+    gap: 6px;
+  }
+}
+/* 鍵と出撃候補 */
+.key-overview {
+  padding: 15px 19px;
+  background: #122127;
+  border: 1px solid #2b464c;
+  border-radius: 10px;
+  min-width: 0;
+}
+.panel > .key-overview {
+  margin: 14px 0;
+}
+.key-status {
+  min-width: 0;
+  flex: 1 1 310px;
+  max-width: 560px;
+  font-size: 13px;
+}
+.key-status .row {
+  gap: 4px 15px;
+}
+.key-status b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key-status svg,
+.key-status strong,
+.access-ready {
+  color: var(--mint);
+}
+.key-status strong {
+  font-size: 21px;
+  line-height: 1.2;
+}
+.access-conditional {
+  color: #a1d4ff;
+}
+.access-partial {
+  color: var(--gold);
+}
+.access-blocked {
+  color: #ffab9d;
+}
+.access-bar {
+  display: flex;
+  height: 4px;
+  margin: 9px 0 2px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.access-bar i {
+  background: currentColor;
+}
+.key-overview > small {
+  margin-top: 8px;
+}
+.key-actions {
+  gap: 6px;
+}
+.key-actions button {
+  padding: 8px 11px;
+}
+.access-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 650;
+  background: #0c161edd;
+  border-radius: 5px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  margin-left: 7px;
+}
+.entry > div {
+  min-width: 0;
+}
+.entry .optional,
+.key-hint {
+  color: var(--muted);
+}
+.key-condition {
+  flex-basis: 100%;
+  color: var(--text);
+  border-left: 2px solid #719ec1;
+  padding-left: 8px;
+}
+.key-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 5px 0;
+}
+.key-chip {
+  line-height: 1.4;
+  font-size: 12px;
+  color: #ffcf9e;
+  border-color: #6d5134;
+  background: #2a231d;
+  padding: 6px 9px;
+  gap: 5px;
+}
+.key-chip[aria-pressed="true"] {
+  border-color: #35675d;
+  color: var(--mint);
+  background: #14322e;
+}
+.key-chip:hover {
+  border-color: currentColor;
+}
+.key-overview .missing-keys,
+.key-shopping details {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 11px;
+}
+.missing-keys summary,
+.key-shopping summary,
+.map-drawer summary {
+  color: var(--gold);
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.missing-keys summary span {
+  margin-left: 10px;
+  color: var(--text);
+  font-weight: 450;
+}
+.shopping-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  align-items: start;
+  gap: 8px;
+  margin-top: 10px;
+}
+.shopping-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: center;
+  background: #0d171f;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 13px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.shopping-row .row {
+  flex-wrap: nowrap;
+}
+.shopping-row > div > div + div {
+  margin-top: 7px;
+}
+@media (max-width: 620px) {
+  .shopping-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .key-overview {
+    padding: 11px 12px;
+  }
+  .key-chip {
+    min-height: 34px;
+  }
+}
+
+/* First use */
+.intro {
+  display: grid;
+  gap: var(--gap);
+}
+.welcome,
+.story-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: clamp(1rem, 2.2vw, 2.75rem);
+  border: 1px solid #514633;
+  background:
+    linear-gradient(98deg, #29271f 0%, #202322ed 35%, #15202344),
+    url("./contours.svg") right 55% no-repeat,
+    #192025;
+  border-radius: var(--radius);
+}
+.welcome h2 {
+  margin: 0.55rem 0;
+  font-size: clamp(1.45rem, 1.75vw, 2rem);
+  letter-spacing: 0.015em;
+}
+.welcome p {
+  max-width: 38rem;
+}
+.welcome > .row {
+  margin: 0;
+}
+.welcome label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.start-grid,
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  align-items: start;
+}
+.start-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  align-items: stretch;
+}
+.intro-tasks,
+.start-map {
+  padding: 1.5rem;
+}
+.intro-tasks .link:last-child {
+  margin-top: 1rem;
+}
+.start-map {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.start-map > div {
+  margin-top: 0 !important;
+}
+.start-map .mapwrap,
+.start-map .atlas {
+  flex: 1;
+  display: grid;
+  align-items: stretch;
+  margin: 0;
+}
+.start-map .atlas {
+  grid-template-columns: minmax(0, 1fr);
+}
+.start-map .small .mapcanvas {
+  height: 100%;
+  min-height: clamp(20rem, 37dvh, 32rem);
+}
+.intro-steps {
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+  gap: var(--gap);
+}
+.intro-steps li {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.4rem 1rem;
+  border-top: 1px solid var(--edge);
+}
+.intro-steps li > span {
+  font: 700 2.65rem/1 var(--display);
+  color: #88969a;
+}
+.intro-steps p {
+  color: var(--muted);
+  margin-top: 0.22rem;
+  font-size: 0.88rem;
+}
+
+/* Current operation */
+.controls,
+.home-bar,
+.stats,
+.overview-stats,
+.prep-summary,
+.spots {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.home-bar {
+  justify-content: space-between;
+  gap: var(--gap);
+}
+.home-bar .controls {
+  gap: 1.15rem;
+}
+.home-bar .controls select {
+  min-width: 9.6rem;
+}
+.home-bar .controls button {
+  background: none;
+  border-color: var(--line);
+  font-size: 0.84rem;
+  color: var(--soft);
+  padding: 0.58rem 0.7rem;
+}
+.stats {
+  gap: 0.15rem;
+  flex: 1 1 auto;
+  justify-content: flex-start;
+}
+.stats button {
+  padding: 0.3rem clamp(0.75rem, 1.3vw, 1.8rem);
+  background: transparent;
+  border-color: transparent;
+  color: var(--soft);
+  position: relative;
+  font-size: 0.92rem;
+}
+.stats button:first-child {
+  padding-left: 0;
+}
+.stats button + button:before {
+  content: "";
+  width: 1px;
+  height: 1.6rem;
+  background: var(--line);
+  position: absolute;
+  left: -2px;
+}
+.stats svg {
+  color: var(--muted);
+}
+.stats button:first-child svg,
+.stats button:first-child strong {
+  color: var(--gold);
+}
+.stats button:nth-child(2) svg,
+.stats button:nth-child(2) strong {
+  color: var(--mint);
+}
+.stats strong {
+  font: 700 1.8rem/1 var(--display);
+  color: var(--text);
+}
+.stats small {
+  align-self: end;
+  padding-bottom: 0.1rem;
+}
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.08fr) minmax(
+      22rem,
+      1.52fr
+    );
+  gap: var(--gap);
+  --work-height: clamp(34rem, calc(100dvh - 23rem), 55rem);
+}
+.dashboard > .panel {
+  height: var(--work-height);
+  display: flex;
+  flex-direction: column;
+}
+.ranking {
+  padding-inline: 0.7rem;
+}
+.ranking h2 {
+  padding-inline: 0.45rem;
+}
+.ranking .ranklist {
+  margin-top: 1rem;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.ranklist button {
+  background: none;
+  padding: 0.85rem 0.6rem;
+  border-color: transparent;
+  border-bottom-color: var(--line);
+  gap: 0.78rem;
+  text-align: left;
+  justify-content: flex-start;
+  flex: none;
+}
+.ranklist button.current {
+  border-color: #7b6037;
+  color: var(--gold);
+  background: linear-gradient(100deg, #3e3222, #2f281e);
+  box-shadow: inset 3px 0 var(--gold);
+}
+.index {
+  font: 700 1.1rem/1 var(--display);
+  color: #8b9ba4;
+}
+.current .index {
+  color: var(--gold);
+}
+.rank-detail {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rank-detail b {
+  font-size: 1.02rem;
+}
+.rank-detail small {
+  margin-top: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.17rem 0.68rem;
+  font-size: 0.78rem;
+}
+.ranklist strong {
+  font: 700 1.6rem/1 var(--display);
+  text-align: center;
+}
+.ranklist strong span {
+  display: block;
+  font:
+    500 0.72rem/1.2 Inter,
+    sans-serif;
+  margin-top: 0.23rem;
+}
+.rank-note {
+  margin-top: auto;
+  padding: 0.9rem 0.45rem 0;
+  font-size: 0.78rem;
+}
+.overview {
+  background:
+    linear-gradient(100deg, #1a2023 23%, #1a2023db),
+    url("./contours.svg") right top / auto 14rem no-repeat,
+    var(--panel);
+  container-type: inline-size;
+}
+.overview h2 {
+  font: 700 2.55rem/1.06 var(--display);
+  letter-spacing: 0.005em;
+  margin-top: 0.18rem;
+}
+.overview .overview-stats {
+  margin: 1rem 0 0.85rem;
+  gap: 0.6rem 1.15rem;
+  flex-wrap: wrap;
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+.overview-stats :is(b, strong) {
+  color: var(--text);
+  font-weight: 620;
+}
+.overview-stats strong {
+  font-size: 1.04rem;
+}
+.overview .mapwrap {
+  flex: 1;
+  display: grid;
+  min-height: 0;
+  margin: 0;
+}
+.overview .atlas {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.overview .atlas .mapcanvas {
+  height: 100%;
+}
+.overview .prep-summary {
+  margin-top: 0.85rem;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.prep-summary button:first-child {
+  margin-right: auto;
+  background: none;
+  border-color: transparent;
+  color: var(--soft);
+  padding: 0.4rem 0;
+}
+.prep-summary button:first-child:hover {
+  color: var(--gold);
+}
+.prep-summary b {
+  color: var(--text);
+}
+.prep-summary button:last-child:not(:first-child) {
+  gap: 0;
+}
+.prep-summary button:last-child:not(:first-child) svg {
+  margin-right: 0.45rem;
+  color: var(--soft);
+}
+@container (max-width:470px) {
+  .prep-summary button:not(:first-child) {
+    padding-inline: 0.65rem;
+    font-size: 0.82rem;
+  }
+  .prep-summary button:last-child span {
+    display: none;
+  }
+  .prep-summary button:first-child {
+    gap: 0.26rem;
+    font-size: 0.81rem;
+  }
+}
+@container (max-width:375px) {
+  .overview .prep-summary {
+    gap: 0.34rem;
+  }
+  .prep-summary button:not(:first-child) {
+    padding-inline: 0.52rem;
+  }
+  .prep-summary button:not(:first-child) svg {
+    display: none;
+  }
+  .overview .prep-summary button:first-child svg:not(.lucide-triangle-alert) {
+    display: none;
+  }
+  .prep-summary button:first-child b:first-of-type {
+    margin-right: 0.2rem;
+  }
+}
+.prep-summary button:first-child svg:first-child,
+.view-raid svg {
+  color: var(--gold);
+}
+.prep-summary svg:nth-child(3) {
+  color: var(--mint);
+  margin-left: 0.4rem;
+}
+@container (max-width:520px) {
+  .overview-heading {
+    gap: 0.65rem;
+  }
+  .overview h2 {
+    font-size: 2rem;
+  }
+  .overview .row {
+    gap: 0.45rem;
+  }
+  .overview .row button {
+    padding: 0.6rem 0.6rem;
+  }
+  .overview .overview-stats {
+    gap: 0.32rem 0.83rem;
+  }
+}
+.objectives > .between {
+  gap: 0.65rem;
+  padding-bottom: 0.75rem;
+}
+.objectives > .between .row {
+  gap: 0.6rem;
+}
+.objectives .entry-list {
+  margin: 0;
+}
+.objectives > .between button {
+  font-size: 0.85rem;
+  padding: 0.4rem 0.58rem;
+}
+.objectives > .between .link {
+  padding-inline: 0;
+}
+.objectives > .between small {
+  font-weight: 580;
+  white-space: nowrap;
+}
+.dashboard .entry-list {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  flex: 1;
+}
+.entry {
+  display: flex;
+  gap: 0.5rem;
+  align-items: start;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.entry > label {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0.5rem 0.35rem;
+  margin: -0.25rem 0 0 -0.25rem;
+}
+.entry.excluded .entry-title .link,
+.entry.excluded p {
+  color: var(--muted);
+}
+.entry-title {
+  gap: 0.28rem 0.48rem;
+  min-height: 1.65rem;
+}
+.entry-title .link {
+  font-size: 1rem;
+  color: var(--text);
+  font-weight: 680;
+  padding: 0;
+}
+.access-badge {
+  margin-left: 0;
+  font-size: 0.77rem;
+}
+.entry-goal {
+  margin-top: 0.35rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.22rem 0.7rem;
+}
+.entry-goal p {
+  flex: 1 1 15rem;
+}
+.entry-goal b {
+  white-space: nowrap;
+  color: var(--gold);
+}
+.entry-goal.optional p {
+  color: var(--muted);
+}
+.entry-goal .key-options,
+.entry-goal .key-hint {
+  flex-basis: 100%;
+  margin: 0.1rem 0;
+}
+.spots {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.spots .spot {
+  width: 1.78rem;
+  height: 1.78rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #09141c;
+  font-size: 0.83rem;
+  font-weight: 760;
+}
+.spots .spot:hover {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.summary-list .entry {
+  padding: 0.57rem 0;
+}
+.summary-list .entry-goal {
+  margin-top: 0.17rem;
+}
+.summary-list .entry-goal p {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.optional-list {
+  margin-top: 0.25rem;
+}
+.optional-list summary,
+.optional-list p {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.optional-list p {
+  margin: 0.25rem 0;
+}
+.next-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 31rem), 1fr));
+  align-items: start;
+  gap: var(--gap);
+}
+.next-actions h3 {
+  margin: 0.2rem 0;
+  font-size: 0.95rem;
+}
+.next-actions .line:last-child {
+  padding-bottom: 0;
+}
+
+/* Raid preparation and result entry */
+.raid-bar .controls {
+  flex-wrap: wrap;
+}
+.area-picker {
+  display: contents;
+}
+.area-picker select {
+  max-width: 21rem;
+}
+.area-picker span {
+  display: none;
+}
+.raid-actions {
+  flex-wrap: wrap;
+}
+.raid-index {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: #1a2125;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.7rem 1rem;
+}
+.raid-index h2 {
+  font: 700 1.95rem/1.2 var(--display);
+}
+.raid-index h2 small {
+  font:
+    600 0.83rem Inter,
+    "Noto Sans CJK JP",
+    sans-serif;
+}
+.raid-index .row {
+  gap: 0.3rem;
+}
+.raid-index button {
+  padding: 0.42rem 0.85rem;
+  background: none;
+  border-color: transparent;
+  color: var(--soft);
+}
+.raid-index b {
+  color: var(--gold);
+  font-weight: 720;
+}
+.raid-index button:nth-child(3) b {
+  color: var(--mint);
+}
+.columns {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.raid-list .goal {
+  padding: 0.58rem 0;
+}
+.raid-list .goal label {
+  min-height: 2.4rem;
+}
+.raid-list .goal label:has(:checked) {
+  color: var(--muted);
+}
+.raid-list .goal label:has(:checked) :is(.clamp, .supply-name) {
+  text-decoration: line-through;
+  text-decoration-color: var(--accent);
+}
+.raid-list .goal small {
+  margin-bottom: 0.15rem;
+}
+.raid-list .goal :is(.clamp, .supply-name) {
+  font-weight: 590;
+  overflow-wrap: anywhere;
+}
+.raid-list .list-count {
+  font-size: 0.95rem;
+}
+.raid-list .goal select {
+  max-width: calc(100% - 8px);
+}
+.raid-list .list-heading {
+  gap: 0.5rem;
+}
+.key-overview {
+  padding: 0.8rem var(--pad);
+  background: #152222;
+  border-color: #32433f;
+  border-radius: var(--radius);
+}
+.key-overview .key-status,
+.key-actions button,
+.key-overview .missing-keys summary,
+.shopping-row {
+  font-size: 0.88rem;
+}
+.key-status {
+  max-width: 42rem;
+}
+.key-status strong {
+  font-size: 1.3rem;
+}
+.key-overview .key-actions button {
+  padding: 0.5rem 0.7rem;
+}
+.key-overview .access-bar {
+  margin: 0.4rem 0 0;
+}
+.key-overview > small {
+  font-size: 0.8rem;
+}
+.key-overview .missing-keys {
+  margin-top: 0.58rem;
+  padding-top: 0.58rem;
+}
+.shopping-rows {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr));
+}
+.shopping-row {
+  background: #101a1c;
+  padding: 0.75rem 0.84rem;
+}
+.key-chip {
+  font-size: 0.81rem;
+}
+.report {
+  width: 51rem;
+}
+.report .outcomes {
+  padding: 0 0 0.9rem;
+}
+.outcomes button {
+  flex: 1;
+}
+.outcomes .hint {
+  margin-top: 0.6rem;
+}
+.report-task {
+  margin: 0 0 1rem;
+}
+.report-task > .between {
+  padding: 0.45rem 0.73rem;
+  background: #212d32;
+  min-height: 2.55rem;
+  border-radius: 6px 6px 0 0;
+}
+.report-task h3 {
+  margin: 0;
+}
+.report-task .between button {
+  padding: 0.32rem 0.5rem;
+  font-size: 0.82rem;
+  flex: none;
+}
+.report-task .line {
+  padding: 0;
+  font-size: 0.93rem;
+}
+.report-task .line > .row {
+  padding: 0.65rem 0.75rem;
+  min-height: 3rem;
+}
+.report-task .line.selected {
+  background: #1a322c;
+}
+.report-task .skip {
+  color: var(--muted);
+}
+.report-task .line small {
+  color: var(--gold);
+}
+.report-task .line input[type="checkbox"] {
+  width: 1.35rem;
+  height: 1.35rem;
+  accent-color: var(--mint);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  flex: none;
+}
+.stepper span {
+  color: var(--muted);
+}
+.stepper input[type="number"] {
+  width: 3.5rem;
+  text-align: center;
+  appearance: textfield;
+}
+.stepper input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.stepper button {
+  width: 2.3rem;
+  padding: 0.5rem 0.3rem;
+}
+.report-footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--inner)) calc(-1 * var(--inner));
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+  background: #1c262b;
+  border-top: 1px solid var(--edge);
+  padding: 0.8rem var(--inner);
+}
+.report-footer b {
+  font-size: 0.9rem;
+}
+.report-footer button {
+  flex: none;
+}
+@media (max-width: 1510px) {
+  .home-bar .controls {
+    gap: 0.75rem;
+  }
+  .stats button {
+    padding-inline: 0.85rem;
+  }
+  .stats button svg {
+    display: none;
+  }
+  .dashboard {
+    grid-template-columns: minmax(16.5rem, 1fr) minmax(0, 1.75fr) minmax(
+        22rem,
+        1.35fr
+      );
+  }
+}
+@media (max-width: 1350px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    --work-height: clamp(29rem, calc(100dvh - 21rem), 48rem);
+  }
+  .dashboard > .ranking {
+    grid-column: 1/-1;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .ranking :is(h2, .rank-note) {
+    display: none;
+  }
+  .ranking .ranklist {
+    flex-direction: row;
+    gap: 0.5rem;
+    margin: 0;
+  }
+  .ranking .ranklist button {
+    min-width: 10.5rem;
+    gap: 0.65rem;
+    background-color: var(--panel);
+    border-color: var(--line);
+    padding: 0.57rem 0.8rem;
+  }
+  .ranking .ranklist button.current {
+    border-color: #806238;
+  }
+  .rank-detail b {
+    font-size: 0.95rem;
+  }
+  .rank-detail small {
+    margin: 0.1rem 0 0;
+    font-size: 0.74rem;
+  }
+  .ranklist strong {
+    font-size: 1.32rem;
+  }
+  .ranklist strong span,
+  .ranklist .index {
+    display: none;
+  }
+  .stats button {
+    padding-inline: 0.7rem;
+    gap: 0.45rem;
+  }
+}
+@media (max-width: 1130px) {
+  .home-bar {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .home-bar .filter-toggle {
+    display: flex;
+  }
+  .home-filters:not(.expanded) {
+    display: none;
+  }
+  .home-filters {
+    width: 100%;
+  }
+  .home-bar .controls {
+    flex-wrap: wrap;
+    padding: 0.4rem 0 0.7rem;
+  }
+  .stats button svg {
+    display: inline;
+  }
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .overview-heading .row {
+    width: 100%;
+  }
+  .overview-heading .row button {
+    flex: 1;
+  }
+  .start-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .intro-tasks,
+  .start-map {
+    padding: var(--pad);
+  }
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .raid-actions {
+    gap: 0.48rem;
+  }
+  .raid-actions button {
+    padding-inline: 0.55rem;
+  }
+  .raid-bar .controls {
+    gap: 0.65rem;
+  }
+  .controls .types {
+    gap: 0.7rem;
+  }
+  .intro-steps {
+    gap: 0.5rem;
+  }
+  .intro-steps li {
+    padding: 0.7rem 0;
+    gap: 0.7rem;
+  }
+  .intro-steps p {
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 800px) {
+  .dashboard {
+    --work-height: 34rem;
+  }
+  .stats button {
+    padding-inline: 0.72rem;
+    font-size: 0.85rem;
+  }
+  .stats button strong {
+    font-size: 1.55rem;
+  }
+  .raid-index {
+    padding: 0.45rem 0.8rem;
+    gap: 0.5rem;
+  }
+  .raid-index h2 {
+    font-size: 1.65rem;
+  }
+  .raid-index button {
+    padding: 0.38rem 0.6rem;
+  }
+  .entry-title {
+    font-size: 0.9rem;
+  }
+  .spots .spot {
+    width: 2rem;
+    height: 2rem;
+  }
+  .key-chip {
+    min-height: 2.35rem;
+  }
+  .key-overview > .between {
+    gap: 0.65rem;
+  }
+  .raid-list h2 {
+    font-size: 1rem;
+  }
+  .raid-list .list-heading .row {
+    gap: 5px;
+  }
+  .raid-list .goal {
+    font-size: 0.94rem;
+  }
+  .overview .overview-stats {
+    margin-top: 0.6rem;
+    margin-bottom: 0.65rem;
+  }
+  .prep-summary button {
+    font-size: 0.83rem;
+    gap: 0.38rem;
+  }
+  .dashboard .entry-list {
+    scrollbar-gutter: auto;
+  }
+}
+@media (max-width: 720px) {
+  .columns,
+  .dashboard,
+  .intro-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard > .panel {
+    height: auto;
+  }
+  .dashboard .entry-list {
+    overflow: visible;
+  }
+  .intro-steps li {
+    gap: 1rem;
+    padding: 0.85rem 0.4rem;
+  }
+  .welcome {
+    gap: 1rem;
+  }
+  .welcome > .row {
+    gap: 0.6rem;
+    width: 100%;
+  }
+  .welcome .row button {
+    flex: auto;
+  }
+  .welcome .row button:last-child {
+    flex-basis: 100%;
+  }
+  .start-map .mapwrap .mapcanvas {
+    min-height: 16rem;
+  }
+  .stats :is(button svg, button small) {
+    display: none;
+  }
+  .stats button {
+    padding: 0.3rem 0.55rem;
+    gap: 0.26rem;
+    font-size: 0.8rem;
+  }
+  .home-bar .filter-toggle {
+    padding: 0.55rem;
+    flex: none;
+  }
+  .home-bar .controls {
+    justify-content: space-between;
+    gap: 0.54rem;
+  }
+  .home-bar .controls select {
+    min-width: 0;
+    max-width: 47%;
+  }
+  .home-bar .controls .types {
+    order: 3;
+  }
+  .ranking .ranklist {
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+  }
+  .ranking .ranklist button {
+    padding: 0.48rem 0.65rem;
+    min-width: 9rem;
+  }
+  .rank-detail small span:last-child {
+    display: none;
+  }
+  .overview .mapwrap .mapcanvas {
+    height: clamp(12rem, 26dvh, 18rem);
+  }
+  .overview .prep-summary {
+    margin-top: 0.48rem;
+  }
+  .overview .overview-stats {
+    margin: 0.45rem 0;
+    font-size: 0.8rem;
+  }
+  .overview .overview-stats > span:last-child {
+    display: none;
+  }
+  .overview .prep-summary .view-raid {
+    padding-inline: 0.55rem;
+  }
+  .raid-index {
+    position: sticky;
+    top: calc(var(--header) + env(safe-area-inset-top));
+    z-index: 4;
+    margin: 0 calc(-1 * var(--gutter));
+    border-radius: 0;
+    padding: 0.2rem var(--gutter);
+  }
+  .raid-index h2 {
+    display: none;
+  }
+  .raid-index .row {
+    flex: 1;
+    gap: 0;
+  }
+  .raid-index button {
+    flex: 1;
+    padding: 0.5rem 0.28rem;
+    gap: 0.4rem;
+  }
+  .columns :is(.objectives, .raid-list) {
+    scroll-margin-top: 3.1rem;
+  }
+  .raid-bar {
+    gap: 0.64rem;
+  }
+  .raid-bar .controls {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.7rem;
+  }
+  /* Keep the full task and key counts in the native menu. On a phone,
+     show just the selected map so the label isn't cut off mid-count. */
+  .area-picker {
+    display: block;
+    position: relative;
+    flex: 1 1 10rem;
+  }
+  .area-picker select {
+    width: 100%;
+    max-width: 100%;
+    font-size: 16px;
+    height: 2.7rem;
+  }
+  .area-picker span {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    line-height: 1.2;
+    position: absolute;
+    inset: 1px;
+    background: var(--surface);
+    border-radius: 5px;
+    font-weight: 630;
+    font-size: 0.88rem;
+    padding-inline: 0.65rem 0.35rem;
+    pointer-events: none;
+  }
+  .area-picker select:hover + span {
+    background: #2d393f;
+  }
+  @media (forced-colors: active) {
+    .area-picker span {
+      display: none;
+    }
+  }
+  .raid-actions {
+    width: 100%;
+    gap: 0.4rem;
+  }
+  .raid-actions button {
+    font-size: 0.82rem;
+    flex: 1 1 auto;
+    padding: 0.57rem 0.3rem;
+    gap: 0.28rem;
+  }
+  .raid-actions svg {
+    width: 15px;
+  }
+  .key-status .row {
+    gap: 0.4rem 0.7rem;
+  }
+  .key-overview .key-actions button {
+    font-size: 0.8rem;
+  }
+  .key-overview .key-actions {
+    flex: 1 1 auto;
+  }
+  .key-overview .key-actions button {
+    flex: auto;
+  }
+  .raid-list .list-heading {
+    flex-wrap: wrap;
+  }
+  .report .stepper-row {
+    flex-wrap: wrap;
+  }
+  .stepper-row .grow {
+    flex: 1 1 16rem;
+  }
+  .stepper {
+    margin-left: auto;
+  }
+}
+@media (max-width: 480px) {
+  .stats button {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0;
+    padding: 0.03rem 0.23rem;
+  }
+  .stats button:first-child {
+    padding-left: 0.23rem;
+  }
+  .home-bar .filter-toggle {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .overview .overview-heading {
+    gap: 0.52rem;
+  }
+  .overview-heading .eyebrow {
+    font-size: 0.73rem;
+  }
+  .overview .overview-heading h2 {
+    font-size: 1.8rem;
+  }
+  .overview .row button {
+    min-height: 2.42rem;
+    padding: 0.48rem 0.25rem;
+    font-size: 0.85rem;
+  }
+  .overview .overview-stats {
+    gap: 0.32rem 0.7rem;
+  }
+  .report-footer {
+    flex-wrap: wrap;
+    gap: 0.48rem;
+  }
+  .report-footer > div {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .report-footer button {
+    width: 100%;
+  }
+  .report-task .line > .row {
+    padding: 0.66rem 0.4rem;
+  }
+  .report .outcomes button {
+    padding-inline: 0;
+    font-size: 0.85rem;
+  }
+  .raid-bar .controls .check {
+    font-size: 0.82rem;
+  }
+  .raid-bar .area-picker {
+    flex-basis: 9rem;
+  }
+}
+@media (max-width: 390px) {
+  .raid-actions button svg,
+  .prep-summary .view-raid svg {
+    display: none;
+  }
+  .raid-index button {
+    gap: 0.25rem;
+    font-size: 0.81rem;
+  }
+  .overview .overview-stats {
+    font-size: 0.74rem;
+  }
+  .overview .prep-summary {
+    gap: 0.2rem;
+  }
+  .overview .prep-summary button {
+    font-size: 0.79rem;
+  }
+  .overview .prep-summary svg:nth-child(3) {
+    margin-left: 0;
+  }
+  .objectives > .between .link {
+    font-size: 0.79rem;
+  }
+}
+.field-supplies {
+  display: grid;
+  gap: var(--gap);
+  align-content: start;
+}
+@media (min-width: 1540px) {
+  .columns {
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .columns .raid-supplies {
+    display: contents;
+  }
+  .columns > .objectives > .entry-list > .entry {
+    padding: 0.65rem 0;
+  }
+  .columns .entry-goal {
+    margin-top: 0.16rem;
+  }
+  .columns .entry-goal p {
+    font-size: 0.86rem;
+  }
+  .columns .entry-goal .key-options {
+    flex-basis: auto;
+    margin: 0.1rem 0;
+  }
+  .columns .entry-goal .spots {
+    margin-left: 0;
+  }
+  .raid-list .goal .clamp {
+    font-size: 0.94rem;
+  }
+}
+.explain-keys {
+  min-height: 1.5rem;
+  width: 1.6rem;
+}
+.explain-keys svg {
+  color: var(--soft);
+}
+@media (min-width: 721px) {
+  .raid-index {
+    display: none;
+  }
+  .raid-bar .controls select {
+    font-size: 1rem;
+  }
+  .raid-bar {
+    position: sticky;
+    top: calc(var(--header) + env(safe-area-inset-top));
+    z-index: 4;
+    background: var(--bg);
+    padding-block: 0.6rem;
+    margin-block: -0.6rem;
+  }
+  .raid-supplies,
+  .field-supplies {
+    gap: var(--gap);
+  }
+}
+@media (max-width: 720px) {
+  .key-overview .key-status {
+    max-width: none;
+  }
+  .key-overview .access-bar {
+    margin-top: 0.23rem;
+  }
+  .key-overview .missing-keys {
+    margin-top: 0.42rem;
+    padding-top: 0.42rem;
+  }
+  .key-overview {
+    padding: 0.6rem 0.78rem;
+  }
+}

@@ -140,34 +140,74 @@ export function nearbyCandidates(points: Candidate[]) {
 
 // Offsets are in screen pixels. The route and anchor dots stay at the real coordinates.
 type Pixel = { x: number; y: number };
+type Extents = { left: number; right: number; top: number; bottom: number };
 export function spread(
   points: Pixel[],
   gap: number,
   exits: Pixel[] = [],
   badge = 0,
+  layout?: {
+    markers: { group: boolean; floor: boolean }[];
+    exitRadius: number;
+    visible?: (position: Pixel, box: Extents) => boolean;
+  },
 ) {
   const placed: Pixel[] = [];
-  for (const origin of points) {
-    let dest = origin;
+  const half = gap / 2,
+    overhang = Math.ceil(gap * 0.3);
+  const boxes = points.map((_, i) => {
+    const { group = false, floor = true } = layout?.markers[i] ?? {};
+    return {
+      left: half,
+      right: half + (group ? overhang : 0),
+      top: half + (group ? overhang : 0),
+      bottom: half + (floor ? badge : 0),
+    };
+  });
+  const radius = layout?.exitRadius;
+  for (const [index, origin] of points.entries()) {
+    const box = boxes[index];
+    // A group count extends above/right, a floor label extends down. Only
+    // reserve that space next to the particular goal that needs it.
     const free = (p: Pixel) =>
-      exits.every(
-        (q) => Math.abs(p.x - q.x) >= 35 || Math.abs(p.y - q.y) >= 33 + badge,
+      exits.every((q) =>
+        radius === undefined
+          ? Math.abs(p.x - q.x) >= 35 || Math.abs(p.y - q.y) >= 33 + badge
+          : p.x + box.right <= q.x - radius ||
+            q.x + radius <= p.x - box.left ||
+            p.y + box.bottom <= q.y - radius ||
+            q.y + radius <= p.y - box.top,
       ) &&
       placed.every(
-        (q) => Math.abs(p.x - q.x) >= gap || Math.abs(p.y - q.y) >= gap + badge,
+        (q, i) =>
+          p.x + box.right <= q.x - boxes[i].left ||
+          q.x + boxes[i].right <= p.x - box.left ||
+          p.y + box.bottom <= q.y - boxes[i].top ||
+          q.y + boxes[i].bottom <= p.y - box.top,
       );
-    for (let ring = 1; !free(dest); ring++) {
-      const steps = 16;
-      for (let i = 0; i < steps; i++) {
-        const angle = (i * 2 * Math.PI) / steps;
-        dest = {
-          x: origin.x + Math.round(Math.cos(angle) * 5 * ring),
-          y: origin.y + Math.round(Math.sin(angle) * 5 * ring),
-        };
-        if (free(dest)) break;
+    function findPosition() {
+      const visible = layout?.visible;
+      let nearest: Pixel | undefined;
+      for (let ring = 0; ; ring++) {
+        // A crowded overview may have no usable space. Don't let a number
+        // migrate across the entire map in search of an on-screen spot.
+        if (ring > 24 && nearest) return nearest;
+        const steps = ring ? 16 : 1;
+        for (let i = 0; i < steps; i++) {
+          const angle = (i * 2 * Math.PI) / steps;
+          const point = ring
+            ? {
+                x: origin.x + Math.round(Math.cos(angle) * 5 * ring),
+                y: origin.y + Math.round(Math.sin(angle) * 5 * ring),
+              }
+            : origin;
+          if (!free(point)) continue;
+          if (!visible || visible(point, box)) return point;
+          nearest ??= point;
+        }
       }
     }
-    placed.push(dest);
+    placed.push(findPosition());
   }
   return placed;
 }

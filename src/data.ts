@@ -46,6 +46,9 @@ async function local(
     try {
       if (previous !== undefined) store.put(previous, "profiles:previous");
       req = value === undefined ? store.get(key) : store.put(value, key);
+      // All writes in the transaction have been queued, including the
+      // recovery copy. Start commit now in case the user closes the tab.
+      if (key === "profiles" && value !== undefined) tx.commit?.();
     } catch (error) {
       tx.abort();
       reject(error);
@@ -117,25 +120,39 @@ export const geometryUrl =
   "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json";
 export const storyUrl =
   "https://raw.githubusercontent.com/szepiz/tarkov-quest-data/main/api/maps.json";
-export async function fetchCatalog(mode: Mode, old?: Catalog) {
+const catalogs = ["tasks", "traders", "items", "maps"];
+export async function fetchCatalog(
+  mode: Mode,
+  old?: Catalog,
+  onProgress?: (loaded: number, total: number) => void,
+) {
   const base = "https://json.tarkov.dev/" + mode + "/";
   const json = async (url: string) => JSON.parse(await download(url));
   const warnings: string[] = [];
-  const [geometry, story, season, seasonText] = await Promise.all([
+  let loaded = 0;
+  // Each section is three requests. Allow at most two sections at a time
+  // and merge them in the same order regardless of network timing.
+  async function section(ep: string) {
+    const [data, ja, en] = await Promise.all([
+      json(base + ep),
+      json(base + ep + "_ja").catch(() => null),
+      json(base + ep + "_en"),
+    ]);
+    onProgress?.(++loaded, catalogs.length);
+    return { ep, data, ja, en };
+  }
+  const [geometry, story, season, seasonText, first] = await Promise.all([
     json(geometryUrl).catch(() => null),
     json(storyUrl).catch(() => null),
     mode === "pvp-season" ? json(base + "season") : undefined,
     mode === "pvp-season"
       ? json(base + "season_en").catch(() => null)
       : undefined,
+    Promise.all(catalogs.slice(0, 2).map(section)),
   ]);
+  const rest = await Promise.all(catalogs.slice(2).map(section));
   const files: Record<string, any> = {};
-  for (const ep of ["tasks", "traders", "items", "maps"]) {
-    const [data, ja, en] = await Promise.all([
-      json(base + ep),
-      json(base + ep + "_ja").catch(() => null),
-      json(base + ep + "_en"),
-    ]);
+  for (const { ep, data, ja, en } of [...first, ...rest]) {
     files[ep] = data.data;
     files[ep + "_en"] = en.data;
     files[ep + "_ja"] = ja?.data || {};

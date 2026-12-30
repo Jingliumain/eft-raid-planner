@@ -36,7 +36,7 @@ try {
   await page.screenshot({ path: ".cache/start.png" });
   await button("進捗を登録").click();
   if (offline) {
-    await button("受注可能").click();
+    await page.getByRole("button", { name: /^受注可能 \d+$/ }).click();
     await search.fill("saving the mole");
     const row = page.locator(".taskrow").filter({ hasText: "Saving the Mole" });
     assert.equal(await row.count(), 0);
@@ -44,11 +44,11 @@ try {
     await button("絞り込みを解除").click();
     assert.equal(await search.inputValue(), "saving the mole");
     await row.getByText("要確認").waitFor();
-    await button("会話を確認").click();
+    await page.getByRole("button", { name: /^会話を確認 \d+$/ }).click();
     await search.fill("");
     assert.equal(await page.locator(".taskrow").count(), 1);
     await row.getByText("要確認").waitFor();
-    await button("すべて").click();
+    await page.getByRole("button", { name: /^すべて \d+$/ }).click();
   }
   for (const q of ["Shooting Cans", "Debut", "Saving the Mole"]) {
     await search.fill(q);
@@ -76,7 +76,9 @@ try {
   const image = page.locator("img.leaflet-image-layer");
   if (offline) {
     await page.setViewportSize({ width: 880, height: 660 });
+    await button("表示設定").click();
     await button("鍵の場所").click();
+    await page.keyboard.press("Escape");
     const canvas = page.locator(".mapcanvas");
     const tip = page.locator(".leaflet-tooltip.pin-info");
     const popup = page.locator(".leaflet-popup-content");
@@ -119,7 +121,9 @@ try {
     await page.locator('.pin[aria-label*="施錠扉"]').waitFor();
     await button("全階").click();
     await page.locator('.pin[aria-label*="Shooting Cans"]').waitFor();
+    await button("表示設定").click();
     await button("鍵の場所").click();
+    await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 1330, height: 880 });
     await page.waitForFunction(
       () => document.querySelector(".mapcanvas")!.clientWidth > 900,
@@ -145,6 +149,7 @@ try {
   const zoomed = await image.boundingBox();
   assert(zoomed!.width > before!.width);
   await button("2F").click();
+  await button("表示設定").click();
   for (const label of ["鍵の場所", "巡回順", "脱出候補"])
     await button(label).click();
   await image.waitFor();
@@ -152,6 +157,7 @@ try {
   for (const k of ["x", "y", "width", "height"] as const)
     assert(Math.abs(after![k] - zoomed![k]) <= 1, "Map view changed: " + k);
   await page.locator("img.leaflet-image-layer").waitFor();
+  await page.keyboard.press("Escape");
   await page.screenshot({ path: ".cache/map.png" });
   if (offline) {
     await page
@@ -191,7 +197,9 @@ try {
     await button("全階").click();
     await button("全体表示").click();
     await group.waitFor();
+    await button("表示設定").click();
     await button("近い候補をまとめる").click();
+    await page.keyboard.press("Escape");
     assert.equal(await page.locator(".goal-pin").count(), total);
     for (let i = 0; i < 4; i++) {
       await page.locator(".leaflet-control-zoom-out").click();
