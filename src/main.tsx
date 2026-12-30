@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, Undo2, X } from "lucide-react";
 import {
   modes,
   plans,
+  selectedEntries,
   fresh,
   reconcile,
   defaultTaskOrder,
@@ -89,7 +90,6 @@ function App() {
     [saveError, setSaveError] = useState("");
   const [page, setPage] = useState<Page>("次の出撃"),
     [order, setOrder] = useState(defaultTaskOrder),
-    [pageFilter, setPageFilter] = useState(""),
     [filters, setFilters] = useState(noFilters),
     [planFilters, setPlanFilters] = useState<typeof noFilters>(),
     [briefing, setBriefing] = useState(false),
@@ -108,7 +108,6 @@ function App() {
   const mapMemory = useRef<MapMemory>(undefined);
   function go(page: Page, destination?: Destination) {
     setPage(page);
-    setPageFilter(destination === "鍵" ? "鍵" : "");
     // Looking for additions to the plan must not replace the user's catalogue search.
     setPlanFilters(
       destination === "here" ? { ...noFilters, map: plan.map.id } : undefined,
@@ -253,10 +252,7 @@ function App() {
   );
   const current = ranked.find((a) => a.map.id === p.map) || ranked[0];
   const entries = useMemo(
-    () =>
-      current?.entries.filter(
-        (e) => !p.chosen || p.chosen.includes(e.task.id),
-      ) ?? [],
+    () => (current ? selectedEntries(current, p.chosen) : []),
     [current, p.chosen],
   );
   useEffect(() => {
@@ -538,8 +534,8 @@ function App() {
               />
             ) : page === "弾薬" ? (
               <Ammo />
-            ) : page === "アイテム・鍵" ? (
-              <Items initial={pageFilter} />
+            ) : page === "アイテム" || page === "鍵" ? (
+              <Items keysOnly={page === "鍵"} />
             ) : (
               <Settings>
                 {mode === "regular" && archive.profiles.regular && (

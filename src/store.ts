@@ -7,25 +7,25 @@ export const pages = [
   "出撃プラン",
   "マップ",
   "ストーリー",
-  "アイテム・鍵",
+  "アイテム",
+  "鍵",
   "弾薬",
   "設定",
 ] as const;
 export type Page = (typeof pages)[number];
 export type MapTarget = { taskId: string; goalId?: string; number?: number };
-export type Destination =
-  State | "dialogue" | "鍵" | "here" | "briefing" | MapTarget;
+export type Destination = State | "dialogue" | "here" | "briefing" | MapTarget;
 export type MapMemory = {
   id: string;
   floor: string;
   view?: { center: [number, number]; zoom: number };
-  exits: boolean;
+  pmc: boolean;
+  scav: boolean;
   names: boolean;
   doors: boolean;
   route: boolean;
   groupNearby: boolean;
   tasksOpen: boolean;
-  scavMap: string;
 };
 export type TaskFilters = {
   q: string;

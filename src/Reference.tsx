@@ -306,10 +306,10 @@ export function Ammo() {
     </div>
   );
 }
-export function Items({ initial }: { initial: string }) {
+export function Items({ keysOnly }: { keysOnly: boolean }) {
   const { c, p, inspect } = useStore();
   const [q, setQ] = useState(""),
-    [filter, change] = useState(initial || "必要品"),
+    [filter, change] = useState(keysOnly ? "すべての鍵" : "必要品"),
     [limit, more] = useState(80);
   const needs = useMemo(() => {
     const needs = new Map<string, string[]>();
@@ -318,44 +318,46 @@ export function Items({ initial }: { initial: string }) {
         needs.set(id, [...new Set([...(needs.get(id) || []), txt])]);
       for (const o of visibleGoals(t, p)) {
         if (o.optional) continue;
-        for (const { ids, kind } of goalKeys(o)) {
-          if (filter === "必要品" && kind === "場所次第") continue;
-          for (const id of ids)
-            if (!haveKey(p, ids) || p.keys.includes(id))
-              note(
-                id,
-                t.name +
-                  " · " +
-                  kind +
-                  (ids.length > 1
-                    ? kind === "納品" && o.count > 1
-                      ? "（候補）"
-                      : "（いずれか1本）"
-                    : "") +
-                  (kind === "納品" ? " × " + remaining(p, t, o) : "") +
-                  (o.fir ? " · FIR" : ""),
-              );
-        }
-        for (const id of o.items.filter((id) => !c.items[id]?.key))
-          note(
-            id,
-            t.name +
-              (o.fir ? " · FIR" : "") +
-              " × " +
-              remaining(p, t, o) +
-              (o.items.length > 1 ? "（候補）" : ""),
-          );
+        if (keysOnly)
+          for (const { ids, kind } of goalKeys(o)) {
+            for (const id of ids)
+              if (!haveKey(p, ids) || p.keys.includes(id))
+                note(
+                  id,
+                  t.name +
+                    " · " +
+                    kind +
+                    (ids.length > 1
+                      ? kind === "納品" && o.count > 1
+                        ? "（候補）"
+                        : "（いずれか1本）"
+                      : "") +
+                    (kind === "納品" ? " × " + remaining(p, t, o) : "") +
+                    (o.fir ? " · FIR" : ""),
+                );
+          }
+        if (!keysOnly)
+          for (const id of o.items.filter((id) => !c.items[id]?.key))
+            note(
+              id,
+              t.name +
+                (o.fir ? " · FIR" : "") +
+                " × " +
+                remaining(p, t, o) +
+                (o.items.length > 1 ? "（候補）" : ""),
+            );
       }
     }
     return needs;
-  }, [c, p, filter]);
+  }, [c, p, keysOnly]);
   const rows =
     filter === "入手リスト"
       ? []
       : Object.values(c.items).filter(
           (i) =>
+            !!i.key === keysOnly &&
             (filter === "すべて" ||
-              (filter === "鍵" && i.key) ||
+              filter === "すべての鍵" ||
               (filter === "必要品" && needs.has(i.id)) ||
               (filter === "所持鍵" && p.keys.includes(i.id))) &&
             contains(
@@ -372,11 +374,16 @@ export function Items({ initial }: { initial: string }) {
           placeholder={
             filter === "入手リスト"
               ? "鍵・マップ・タスク名…"
-              : "アイテム名、鍵の名前…"
+              : keysOnly
+                ? "鍵の名前・番号・タスク名…"
+                : "アイテム名・タスク名…"
           }
         />
         <div className="tabs">
-          {["必要品", "鍵", "所持鍵", "入手リスト", "すべて"].map((k) => (
+          {(keysOnly
+            ? ["すべての鍵", "所持鍵", "入手リスト"]
+            : ["必要品", "すべて"]
+          ).map((k) => (
             <button
               aria-pressed={filter === k}
               onClick={() => {
@@ -397,26 +404,38 @@ export function Items({ initial }: { initial: string }) {
         <>
           <div className="item-count row wrap">
             <b>{rows.length} 件</b>
-            <span>
-              <KeyRound size={15} />
-              所持鍵 {p.keys.length} 種類
-            </span>
-            <small>
-              所持の変更は出撃候補に反映されます。不足する鍵は入手リストで確認できます。
-            </small>
+            {keysOnly ? (
+              <>
+                <span>
+                  <KeyRound size={15} />
+                  所持鍵 {p.keys.length} 種類
+                </span>
+                <small>
+                  所持の変更は出撃候補に反映されます。不足する鍵は入手リストで確認できます。
+                </small>
+              </>
+            ) : (
+              <small>
+                {filter === "必要品"
+                  ? "進行中のタスクで必要なアイテムです。"
+                  : "名前を押すと価格や関連タスクを確認できます。"}
+              </small>
+            )}
           </div>
           {!rows.length &&
             (!q && filter === "必要品" ? (
               <div className="empty">
                 <Box size={26} />
                 <p>進行中の目標に必要なアイテムはありません。</p>
-                <button onClick={() => change("鍵")}>所持鍵を登録</button>
+                <button onClick={() => change("すべて")}>
+                  すべてのアイテムを見る
+                </button>
               </div>
             ) : (
               <EmptyResults
                 reset={() => {
                   setQ("");
-                  change("すべて");
+                  change(keysOnly ? "すべての鍵" : "すべて");
                 }}
               />
             ))}

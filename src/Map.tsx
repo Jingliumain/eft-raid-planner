@@ -2,7 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { floorImage, FloorMaps } from "./FloorMaps";
-import { floors, locateFloor, nearbyCandidates, spread } from "./floors";
+import {
+  floors,
+  locateFloor,
+  nearbyCandidates,
+  spread,
+  type MarkerVisibility,
+} from "./floors";
 import { layoutExitLabels } from "./exitLabels";
 import { external } from "./data";
 import { exitDetails } from "./extracts";
@@ -34,6 +40,19 @@ import { colors, routePins } from "./route";
 import { BriefGoals, BriefingHeader } from "./Briefing";
 
 type Exit = ReturnType<typeof exitDetails>[number];
+
+function exitFaction(e: Exit) {
+  switch (e.faction) {
+    case "pmc":
+      return "PMC";
+    case "shared":
+      return "PMC・SCAV共通";
+    case "scav":
+      return "SCAV";
+    default:
+      return "対象不明";
+  }
+}
 
 // Leaflet positions the centre of the tooltip on the marker. Move it above
 // or below the pin without panning the map or overflowing the compact map.
@@ -154,8 +173,8 @@ export function MapView({
       : undefined;
   const [floor, setFloor] = useState(memory?.floor ?? ""),
     [doors, setDoors] = useState(memory?.doors ?? false),
-    [exits, setExits] = useState(memory?.exits ?? !compact),
-    [scavMap, setScavMap] = useState(memory?.scavMap ?? ""),
+    [pmc, setPmc] = useState(memory?.pmc ?? !compact),
+    [scav, setScav] = useState(memory?.scav ?? !compact),
     [names, setNames] = useState(memory?.names ?? true),
     [groupNearby, setGroupNearby] = useState(memory?.groupNearby ?? true),
     [route, setRoute] = useState(memory?.route ?? true),
@@ -227,12 +246,12 @@ export function MapView({
         id: area.id,
         floor,
         doors,
-        exits,
+        pmc,
+        scav,
         names,
         groupNearby,
         route,
         tasksOpen,
-        scavMap,
         view:
           mapMemory.current?.id === area.id
             ? mapMemory.current.view
@@ -243,12 +262,12 @@ export function MapView({
     area.id,
     floor,
     doors,
-    exits,
+    pmc,
+    scav,
     names,
     groupNearby,
     route,
     tasksOpen,
-    scavMap,
     mapMemory,
   ]);
   useEffect(() => {
@@ -302,7 +321,6 @@ export function MapView({
     previousArea.current = area.id;
     setFloor("");
     setCompare(false);
-    setScavMap("");
   }, [area.id]);
   const mapRef = useRef<L.Map | null>(null);
   const { xy, bounds } = useMemo(() => {
@@ -323,9 +341,8 @@ export function MapView({
   }, [g]);
   const exitPins = useRef(new Map<Exit, L.Marker>());
   const season = c.season === untarSeason;
-  const { normal, scav } = useMemo(() => {
-    const normal: Exit[] = [],
-      scav: Exit[] = [];
+  const allExits = useMemo(() => {
+    const list: Exit[] = [];
     for (const e of exitDetails(area, c)) {
       const p = e.position;
       if (
@@ -334,10 +351,10 @@ export function MapView({
         (g?.svgPath && !bounds.pad(0.03).contains(xy(p)))
       )
         continue;
-      const list = e.faction === "scav" ? scav : normal;
       if (
         list.some(
           (other) =>
+            other.faction === e.faction &&
             other.name === e.name &&
             Math.hypot(other.position.x - p.x, other.position.z - p.z) < 3 &&
             locateFloor(levels, other.position) === locateFloor(levels, p),
@@ -346,11 +363,28 @@ export function MapView({
         continue;
       list.push(e);
     }
-    const byName = (a: Exit, b: Exit) => a.name.localeCompare(b.name, "en");
-    return { normal: normal.sort(byName), scav: scav.sort(byName) };
+    // Place PMC exits first. Give overlapping SCAV exits their own space.
+    return list.sort(
+      (a, b) =>
+        Number(a.faction === "scav") - Number(b.faction === "scav") ||
+        a.name.localeCompare(b.name, "en"),
+    );
   }, [area, c, g, bounds, xy, levels]);
-  const showScav = season && scavMap === area.id && scav.length > 0;
-  const candidates = showScav ? scav : normal;
+  const hasScav = allExits.some(
+    (e) => e.faction === "scav" || e.faction === "shared",
+  );
+  const exits = pmc || (scav && hasScav);
+  const candidates = useMemo(
+    () =>
+      allExits.filter((e) =>
+        e.faction === "scav"
+          ? scav
+          : e.faction === "shared"
+            ? pmc || scav
+            : pmc,
+      ),
+    [allExits, pmc, scav],
+  );
   function fitView(map: L.Map) {
     const narrow = map.getSize().x <= 610;
     map.fitBounds(
@@ -528,6 +562,7 @@ export function MapView({
       level?: string;
       number?: number;
       color: string;
+      exit?: Exit;
     }[] = [];
     let selected = floor;
     // A player may need every item in a room, not just one alternative spawn.
@@ -617,7 +652,11 @@ export function MapView({
         body.append(label);
       }
       const icon = L.divIcon({
-        className: exit ? "pin exit-pin" : number ? "pin goal-pin" : "pin",
+        className: exit
+          ? "pin exit-pin exit-" + (exit.faction || "unknown")
+          : number
+            ? "pin goal-pin"
+            : "pin",
         html: body,
         iconSize: [size, size],
       });
@@ -662,21 +701,14 @@ export function MapView({
         if (marker.isPopupOpen()) marker.closeTooltip();
       });
       if (exit) exitPins.current.set(exit, marker);
-      markers.push({ marker, location, level: level?.id, number, color });
+      markers.push({ marker, location, level: level?.id, number, color, exit });
     }
     if (exits)
       for (const e of candidates) {
-        const faction =
-          e.faction === "pmc"
-            ? "PMC"
-            : e.faction === "shared"
-              ? "PMC・Scav共通"
-              : e.faction === "scav"
-                ? "Scav / Friend’s Extract 候補"
-                : "対象不明";
+        const faction = exitFaction(e);
         dot(
           e.position,
-          e.faction === "scav" ? "#cfb3ff" : "#5cf1be",
+          e.faction === "scav" ? "#63b5ff" : e.faction ? "#5cf1be" : "#bdcbd1",
           e.name,
           "",
           28,
@@ -802,7 +834,8 @@ export function MapView({
           for (const n of numbers) collapsed.set(n, pin);
         } else if (pins.hasLayer(pin.marker)) pins.removeLayer(pin.marker);
       }
-      const goals: typeof markers = [];
+      const goals: typeof markers = [],
+        visibleExits: typeof markers = [];
       for (const m of markers) {
         const { marker, level, number } = m;
         const visible = !id || !level || level === id;
@@ -814,15 +847,12 @@ export function MapView({
             pins.removeLayer(group.marker);
           continue;
         }
-        if (!number) {
+        if (m.exit) visibleExits.push(m);
+        else if (!number) {
           if (!pins.hasLayer(marker)) pins.addLayer(marker);
         } else if (!group) goals.push(m);
         else if (group.number === number) goals.push(group);
       }
-      const anchors = goals.map((m) => map.latLngToLayerPoint(m.location));
-      const occupied = Array.from(exitPins.current.values())
-        .filter((marker) => pins.hasLayer(marker))
-        .map((marker) => map.latLngToLayerPoint(marker.getLatLng()));
       // Only constrain a fitted overview. A zoomed map can have hundreds of
       // points outside its viewport and must keep them at their real locations.
       const view = map.getContainer().getBoundingClientRect();
@@ -836,45 +866,59 @@ export function MapView({
       ).filter((r) => r.width && r.height);
       const offset = map.containerPointToLayerPoint([0, 0]);
       const badge = showFloors && !id ? Math.ceil(16 * scale) : 0;
+      const fitted = map.getBounds().contains(bounds);
+      const visible: MarkerVisibility | undefined = fitted
+        ? (point, box) => {
+            const x = point.x - offset.x + view.left,
+              y = point.y - offset.y + view.top;
+            const left = x - box.left,
+              right = x + box.right,
+              top = y - box.top,
+              bottom = y + box.bottom;
+            return (
+              left >= view.left &&
+              right <= view.right &&
+              top >= view.top &&
+              bottom <= view.bottom &&
+              controls.every(
+                (r) =>
+                  right < r.left ||
+                  left > r.right ||
+                  bottom < r.top ||
+                  top > r.bottom,
+              )
+            );
+          }
+        : undefined;
+      const anchor = (m: (typeof markers)[number]) =>
+        map.latLngToLayerPoint(m.location);
+      const exitAnchors = visibleExits.map(anchor);
+      const exitRadius = view.width <= 500 ? 12 : Math.ceil(16 * scale);
+      const occupied = spread(exitAnchors, exitRadius * 2, [], 0, {
+        exitRadius,
+        markers: [],
+        visible,
+      });
+      const anchors = goals.map(anchor);
       const positions = spread(anchors, diameter(30), occupied, badge, {
-        exitRadius: view.width <= 500 ? 12 : Math.ceil(17 * scale),
+        exitRadius,
         markers: goals.map((m) => {
           const group = !!m.number && collapsed.has(m.number);
           return { group, floor: !!m.level };
         }),
-        visible: map.getBounds().contains(bounds)
-          ? (point, box) => {
-              const x = point.x - offset.x + view.left,
-                y = point.y - offset.y + view.top;
-              const left = x - box.left,
-                right = x + box.right,
-                top = y - box.top,
-                bottom = y + box.bottom;
-              return (
-                left >= view.left &&
-                right <= view.right &&
-                top >= view.top &&
-                bottom <= view.bottom &&
-                controls.every(
-                  (r) =>
-                    right < r.left ||
-                    left > r.right ||
-                    bottom < r.top ||
-                    top > r.bottom,
-                )
-              );
-            }
-          : undefined,
+        visible,
       });
       if (route && goals.length > 1)
         L.polyline(
           goals.map((m) => m.location),
           { color: "#ffe9be", weight: 2, dashArray: "5 6", interactive: false },
         ).addTo(lines);
-      goals.forEach(({ marker, location, color, number }, i) => {
-        const point = positions[i];
+      function place(
+        { marker, location, color, number }: (typeof markers)[number],
+        point: { x: number; y: number },
+        moved: boolean,
+      ) {
         if (!pins.hasLayer(marker)) pins.addLayer(marker);
-        const moved = point !== anchors[i];
         const pos = moved
           ? map.layerPointToLatLng([point.x, point.y])
           : location;
@@ -894,8 +938,14 @@ export function MapView({
           }).addTo(lines);
         }
         if (!marker.getLatLng().equals(pos)) marker.setLatLng(pos);
-        if (focus === number) marker.openPopup();
-      });
+        if (number && focus === number) marker.openPopup();
+      }
+      visibleExits.forEach((m, i) =>
+        place(m, occupied[i], occupied[i] !== exitAnchors[i]),
+      );
+      goals.forEach((m, i) =>
+        place(m, positions[i], positions[i] !== anchors[i]),
+      );
       placeNames();
     };
     filterPins.current = draw;
@@ -1020,17 +1070,26 @@ export function MapView({
           >
             {(
               [
-                [exits, setExits, "脱出候補"],
+                [
+                  pmc,
+                  setPmc,
+                  hasScav ? "PMC脱出" : "脱出候補",
+                  false,
+                  "pmc-toggle",
+                ],
+                ...(hasScav
+                  ? [[scav, setScav, "SCAV脱出", false, "scav-toggle"] as const]
+                  : []),
                 [names && exits, setNames, "脱出地点名", !exits],
                 [doors, setDoors, "鍵の場所"],
                 [route, setRoute, "巡回順"],
               ] as const
-            ).map(([on, set, title, disabled]) => (
+            ).map(([on, set, title, disabled, style]) => (
               <button
                 key={title}
                 disabled={disabled}
                 aria-pressed={on}
-                className={on ? "on" : ""}
+                className={on ? "on " + (style || "") : ""}
                 onClick={() => set(!on)}
               >
                 {title}
@@ -1043,15 +1102,6 @@ export function MapView({
                 onClick={() => setGroupNearby(!groupNearby)}
               >
                 近い候補をまとめる
-              </button>
-            )}
-            {season && scav.length > 0 && exits && (
-              <button
-                className={showScav ? "on" : ""}
-                aria-pressed={showScav}
-                onClick={() => setScavMap(showScav ? "" : area.id)}
-              >
-                {showScav ? "PMCの出口に戻す" : "Scavの出口を見る"}
               </button>
             )}
             {area.wiki && (
@@ -1092,16 +1142,14 @@ export function MapView({
         !briefing &&
         exits &&
         season &&
-        (showScav || restrictedExits(area.slug)) && (
+        ((scav && hasScav) || restrictedExits(area.slug)) && (
           <p className="hint season-exits">
-            {showScav ? (
-              <>
-                <b className="gold">Scavの出口を表示中</b>　Friend’s Extract
-                適用時にPMCが使える追加の1か所は、レイド内で確認してください。
-              </>
-            ) : (
-              "今季の条件はピンか下の脱出地点一覧で確認できます。時間・スキルなどは報告を含みます。レイド内の表示を優先してください。"
-            )}
+            {scav &&
+              hasScav &&
+              "Friend’s Extract 適用時にPMCが使えるSCAV脱出はレイド内で確認してください。"}
+            {pmc &&
+              restrictedExits(area.slug) &&
+              "ピンと一覧の今季の条件はプレイヤー報告を含みます。"}
           </p>
         )}
       <div className="atlas" ref={atlas}>
@@ -1173,7 +1221,6 @@ export function MapView({
                     {filtered && <small>「所持鍵のみ」で対象外</small>}
                     {goals.map((o) => (
                       <div className="drawer-goal" key={o.id}>
-                        {o.optional && "任意 · "}
                         {o.text}
                         {o.count > 1 && " · 残り " + remaining(p, task, o)}
                         <GoalKeys goal={o} map={area.id} />
@@ -1373,10 +1420,7 @@ export function MapView({
           )}
           {exits && candidates.length > 0 && (
             <details className="exit-list" key={area.id}>
-              <summary>
-                {showScav && "Scav "}脱出地点一覧（全階） · {candidates.length}
-                件
-              </summary>
+              <summary>脱出地点一覧（全階） · {candidates.length}件</summary>
               <p className="hint">
                 名前を押すと位置を確認できます。金枠は今回の追加候補です。
                 {season && "条件にはプレイヤー報告を含みます。"}
@@ -1386,6 +1430,7 @@ export function MapView({
                 {candidates.map((e, i) => (
                   <button
                     key={i}
+                    className={"exit-" + (e.faction || "unknown")}
                     onClick={() => {
                       focusPoint(e.position);
                       exitPins.current.get(e)?.openPopup();
@@ -1393,6 +1438,7 @@ export function MapView({
                   >
                     <ArrowUpRight size={17} />
                     <span>
+                      <small className="exit-faction">{exitFaction(e)}</small>
                       {e.name}
                       {e.recent && <b className="gold">　追加</b>}
                       {e.info && <small>{e.info}</small>}
@@ -1412,7 +1458,7 @@ export function MapView({
             {groupNearby &&
               nearby.length > 0 &&
               "「×4」は同じ目標の候補4か所、「2件」は同じタスクの別々の回収目標2件です。押すと各地点を拡大します。"}
-            ピンの吹き出しでタスク名を押すと詳細を開けます。番号は巡回の参考順で、実線の先の点が本来の位置です。
+            ピンの吹き出しでタスク名を押すと詳細を開けます。番号は巡回の参考順です。番号や出口が重なるときは、実線の先の点が本来の位置です。
           </p>
           <div className="map-quests">
             {entries.map(({ task, goals }, index) => {

@@ -267,7 +267,7 @@ function Ranking() {
                   </small>
                 </span>
                 <strong>
-                  {r.count}
+                  {r.ready.length}
                   <span>件</span>
                 </strong>
               </button>
@@ -275,7 +275,7 @@ function Ranking() {
         )}
       </div>
       <small className="rank-note">
-        件数は選択前のタスク数です。XPはこのマップの目標と納品を終えた場合の概算です。
+        順位と件数は鍵OKのタスクが対象です。XPはこのマップの目標と納品を終えた場合の概算です。
       </small>
     </div>
   );
@@ -294,7 +294,7 @@ function Overview() {
         <div>
           <div className="eyebrow">
             <Crosshair size={15} />
-            {plan === ranked[0] && plan.count
+            {plan === ranked[0] && plan.ready.length
               ? "おすすめの出撃先"
               : "選択中の出撃先"}
           </div>
@@ -320,7 +320,7 @@ function Overview() {
           目標
         </span>
         <span>
-          候補全体 <b>{num(plan.xp)} XP</b>
+          鍵OK <b>{num(plan.xp)} XP</b>
         </span>
         <span>
           後続候補 <b>{plan.unlock}</b>
@@ -382,7 +382,7 @@ function EntryList({ compact = false }: { compact?: boolean }) {
         const points = pins.flatMap((pin, i) =>
           pin.taskId === t.id ? [{ ...pin, number: i + 1 }] : [],
         );
-        const optional = goals.filter((o) => o.optional);
+
         const pointButton = (pin: (typeof points)[number]) => (
           <button
             key={pin.number}
@@ -424,38 +424,21 @@ function EntryList({ compact = false }: { compact?: boolean }) {
                   <div className="spots">{points.map(pointButton)}</div>
                 )}
               </div>
-              {goals
-                .filter((o) => !compact || !o.optional)
-                .map((o) => {
-                  const spots = points.filter((a) => a.goalId === o.id);
-                  return (
-                    <div
-                      key={o.id}
-                      className={"entry-goal" + (o.optional ? " optional" : "")}
-                    >
-                      <p>
-                        {o.optional && "任意 · "}
-                        {o.text}
-                        {o.count > 1 && <b> 残り {remaining(p, t, o)}</b>}
-                      </p>
-                      {!compact && !!spots.length && (
-                        <div className="spots">{spots.map(pointButton)}</div>
-                      )}
-                      {!compact && <GoalKeys goal={o} map={plan.map.id} />}
-                    </div>
-                  );
-                })}
-              {compact && !!optional.length && (
-                <details className="optional-list">
-                  <summary>任意の目標　{optional.length}件</summary>
-                  {optional.map((o) => (
-                    <p key={o.id}>
+              {goals.map((o) => {
+                const spots = points.filter((a) => a.goalId === o.id);
+                return (
+                  <div key={o.id} className="entry-goal">
+                    <p>
                       {o.text}
                       {o.count > 1 && <b> 残り {remaining(p, t, o)}</b>}
                     </p>
-                  ))}
-                </details>
-              )}
+                    {!compact && !!spots.length && (
+                      <div className="spots">{spots.map(pointButton)}</div>
+                    )}
+                    {!compact && <GoalKeys goal={o} map={plan.map.id} />}
+                  </div>
+                );
+              })}
             </div>
           </div>
         );
@@ -489,7 +472,7 @@ function EntryList({ compact = false }: { compact?: boolean }) {
 }
 
 function ObjectivePanel({ compact = false }: { compact?: boolean }) {
-  const { entries, plan, go, set, p } = useStore();
+  const { entries, plan, go, set } = useStore();
   return (
     <section className="panel objectives" id="objectives">
       <div className="between wrap">
@@ -502,7 +485,7 @@ function ObjectivePanel({ compact = false }: { compact?: boolean }) {
         </h2>
         <div className="row">
           {!!plan.count &&
-            (!p.chosen || entries.length === plan.count ? (
+            (entries.length > 0 ? (
               <button
                 className="link subtle"
                 onClick={() =>
@@ -519,7 +502,10 @@ function ObjectivePanel({ compact = false }: { compact?: boolean }) {
                 className="link"
                 onClick={() =>
                   set(
-                    { map: plan.map.id, chosen: null },
+                    {
+                      map: plan.map.id,
+                      chosen: plan.entries.map((e) => e.task.id),
+                    },
                     "出撃対象を全件選択しました",
                   )
                 }
@@ -569,7 +555,7 @@ export function Home() {
     .filter((t) => !t.story)
     .flatMap((t) =>
       visibleGoals(t, p)
-        .filter((o) => o.type === "findItem" && !o.maps.length)
+        .filter((o) => !o.optional && o.type === "findItem" && !o.maps.length)
         .map((o) => ({ t, o })),
     );
   const story = active.filter((t) => t.story);
@@ -631,9 +617,7 @@ export function Home() {
           </p>
           <div className="row wrap">
             {excludedByKeys && (
-              <button onClick={() => go("アイテム・鍵", "鍵")}>
-                所持鍵を登録
-              </button>
+              <button onClick={() => go("鍵")}>所持鍵を登録</button>
             )}
             {hiddenAll && (
               <button
@@ -744,7 +728,9 @@ export function Home() {
                 <button className="link" onClick={() => openTask(t.id)}>
                   {t.name}
                 </button>
-                　{visibleGoals(t, p)[0]?.text || "進捗を確認"}
+                　
+                {visibleGoals(t, p).find((o) => !o.optional)?.text ||
+                  "進捗を確認"}
               </div>
             ))}
           </div>
@@ -840,6 +826,7 @@ export function Report({ close }: { close: () => void }) {
   const { p, plan, entries, set, go } = useStore();
   const [outcome, result] = useState<Result>("生還");
   const [changes, edit] = useState<Record<string, number>>({});
+  const [completed, complete] = useState<string[]>([]);
   const groups = entries.map(({ task: t, goals }) => {
     const rows = goals.map((o) => ({
       o,
@@ -854,6 +841,12 @@ export function Report({ close }: { close: () => void }) {
   const count = groups
     .flatMap((g) => g.rows)
     .filter((r) => !r.skip && changes[r.id] > 0).length;
+  const summary = [
+    count && count + " 目標を更新",
+    completed.length && completed.length + " 件完了",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       <div className="outcomes">
@@ -871,32 +864,59 @@ export function Report({ close }: { close: () => void }) {
         </div>
         <p className="hint">
           {outcome === "生還"
-            ? "ゲームに反映された今回分だけを選びます。タスクの完了は報告後に登録してください。"
-            : "回収と脱出は記録から除外します。ゲームに残った分はタスク詳細で調整してください。"}
+            ? "今回進んだ目標を選びます。"
+            : "回収と脱出は記録から除外します。"}
+          報告済みのタスクは「タスク完了」を選び、最後にまとめて記録できます。
         </p>
       </div>
       {groups.map(({ t, rows }) => {
-        const eligible = rows.filter(
-          (r) => !r.skip && r.max === 1 && !r.o.optional,
-        );
+        const eligible = rows.filter((r) => !r.skip && r.max === 1);
         const checked = eligible.every((r) => changes[r.id]);
+        const done = completed.includes(t.id);
         return (
           <div key={t.id} className="report-task">
-            <div className="between">
+            <div className="between wrap">
               <h3>{t.name}</h3>
-              {eligible.length > 1 && (
+              <div className="row wrap report-actions">
+                {eligible.length > 1 && (
+                  <button
+                    onClick={() => {
+                      const next = { ...changes };
+                      for (const { id } of eligible) next[id] = checked ? 0 : 1;
+                      edit(next);
+                    }}
+                  >
+                    <CheckCheck size={15} />
+                    {checked ? "選択解除" : "必須を選択"}
+                  </button>
+                )}
                 <button
-                  onClick={() => {
-                    const next = { ...changes };
-                    for (const { id } of eligible) next[id] = checked ? 0 : 1;
-                    edit(next);
-                  }}
+                  className="report-complete"
+                  aria-pressed={done}
+                  aria-label={
+                    t.name +
+                    (t.story ? " の章を完了にする" : " をタスク完了にする")
+                  }
+                  onClick={() =>
+                    complete(
+                      done
+                        ? completed.filter((id) => id !== t.id)
+                        : [...completed, t.id],
+                    )
+                  }
                 >
-                  <CheckCheck size={15} />
-                  {checked ? "選択解除" : "必須を選択"}
+                  <CircleCheck size={16} />
+                  {done
+                    ? "完了を記録予定"
+                    : t.story
+                      ? "章を完了"
+                      : "タスク完了"}
                 </button>
-              )}
+              </div>
             </div>
+            {t.story && done && (
+              <p className="hint">この章全体を完了として記録します。</p>
+            )}
             {rows.map(({ id, o, max, skip }) => {
               const value = changes[id] || 0;
               const change = (n: number) =>
@@ -904,12 +924,7 @@ export function Report({ close }: { close: () => void }) {
                   ...changes,
                   [id]: Math.min(max, Math.max(0, Math.trunc(n))),
                 });
-              const text = (
-                <span className="grow">
-                  {o.optional && <small>任意</small>}
-                  {o.text}
-                </span>
-              );
+              const text = <span className="grow">{o.text}</span>;
               const label = t.name + " " + o.text;
               return (
                 <div
@@ -976,19 +991,17 @@ export function Report({ close }: { close: () => void }) {
           <b>
             {plan.map.name} · {outcome}
           </b>
-          <small>
-            {count
-              ? count + " 目標を更新"
-              : "進捗変更なし · 出撃準備のみリセット"}
+          <small aria-live="polite">
+            {summary || "進捗変更なし · 出撃準備のみリセット"}
           </small>
         </div>
         <button
           className="primary"
           onClick={() => {
             set(
-              settle(p, entries, changes, outcome),
-              count
-                ? outcome + " · " + count + "目標を更新しました"
+              settle(p, entries, changes, outcome, completed),
+              summary
+                ? outcome + " · " + summary
                 : "出撃準備をリセットしました",
             );
             close();

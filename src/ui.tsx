@@ -145,8 +145,7 @@ export function Controls({ home = false }: { home?: boolean }) {
           >
             {ranked.map((r) => (
               <option value={r.map.id} key={r.map.id}>
-                {r.map.name}　{r.candidates.length}件
-                {r.candidates.length > 0 && "・鍵OK " + r.ready.length}
+                {r.map.name}　鍵OK {r.ready.length}/{r.candidates.length}件
               </option>
             ))}
           </select>

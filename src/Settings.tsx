@@ -248,7 +248,7 @@ export function Settings({ children }: { children: React.ReactNode }) {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.3.1" : "Windows 版 v0.1.2"}
+          {web ? "Web 版 v0.3.2" : "Windows 版 v0.1.2"}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

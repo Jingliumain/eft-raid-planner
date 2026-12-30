@@ -465,13 +465,42 @@
   }
 }
 
+.layers .pmc-toggle.on {
+  background: #143632;
+  border-color: #52bb9d;
+  color: #81f5cc;
+}
+.layers .scav-toggle.on {
+  background: #113355;
+  border-color: #579fe9;
+  color: #a5d5ff;
+}
+.exit-scav {
+  --exit-color: #85c5ff;
+}
+.exit-unknown {
+  --exit-color: #bdcbd1;
+}
 .pin.exit-pin b {
   border-radius: 9px;
   border: 2px solid #071b19;
   background: url("./exit.svg") center / max(21px, 1.3125rem) no-repeat;
   box-shadow:
-    0 0 0 1px #c1ffe9,
+    0 0 0 1px var(--exit-color, #c1ffe9),
     0 2px 6px 2px #0009;
+}
+.pin.exit-shared b {
+  background-image:
+    url("./exit.svg"), linear-gradient(120deg, #5cf1be 50%, #63b5ff 50%);
+  background-size: max(21px, 1.3125rem), cover;
+}
+.exit-scav .exit-name {
+  color: #e2f3ff;
+  background: #061f39f2;
+  border-color: var(--exit-color);
+}
+.exit-shared .exit-name {
+  border-right: 4px solid #63b5ff;
 }
 /* The exit remains a 28px touch target, even in a narrow overview. */
 @container map-surface (max-width:500px) {
@@ -480,7 +509,7 @@
     height: 20px !important;
     margin: 4px;
     border-radius: 6px;
-    background-size: 15px;
+    background-size: 15px, cover;
   }
 }
 .exit-pin:hover b,
@@ -537,8 +566,9 @@
   min-height: 42px;
   overflow-wrap: anywhere;
 }
+.exit-list .exit-faction,
 .exit-list svg {
-  color: var(--mint);
+  color: var(--exit-color, var(--mint));
   flex: none;
 }
 .exit-list small {
@@ -1092,10 +1122,6 @@
   font-size: 1.04rem;
   line-height: 1.5;
   break-inside: avoid;
-}
-.brief-line.optional {
-  color: var(--muted);
-  font-size: 0.91rem;
 }
 .brief-line b {
   color: var(--gold);

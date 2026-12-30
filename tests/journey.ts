@@ -142,13 +142,35 @@ export async function testJourney(
   assert.deepEqual(saved.profiles.regular.chosen, ["sample1", "sample2"]);
   await nav("次の出撃");
   await button("レイド結果を記録").click();
+  const complete = button("Saving the Mole をタスク完了にする");
+  await complete.click();
+  await page.keyboard.press("Escape");
+  assert(await pick("Saving the Mole").isChecked());
+  await button("レイド結果を記録").click();
+  assert.equal(await complete.getAttribute("aria-pressed"), "false");
   await button("必須を選択").click();
   assert.equal(await page.locator(".report-task input:checked").count(), 2);
   await button("死亡").click();
   assert.equal(await page.locator(".report-task input:checked").count(), 1);
   await page.locator(".report-footer").getByText("1 目標を更新").waitFor();
+  await complete.click();
+  assert.equal(await complete.getAttribute("aria-pressed"), "true");
+  await complete.click();
+  assert.equal(await complete.getAttribute("aria-pressed"), "false");
+  await complete.click();
+  await page
+    .locator(".report-footer")
+    .getByText(/1 目標を更新 · 1 件完了/)
+    .waitFor();
   await button("記録して次の出撃へ").click();
   await page.locator(".entry").filter({ hasText: "Debut" }).waitFor();
+  assert.equal(await pick("Saving the Mole").count(), 0);
+  await nav("設定");
+  const after = await download("JSONで保存");
+  assert.equal(after.profiles.regular.status.sample2, "complete");
+  assert(after.profiles.regular.completedAt.sample2 > 0);
+  assert.equal(after.profiles.regular.status.sample1, "active");
+  await nav("次の出撃");
   await undo();
   assert(await pick("Saving the Mole").isChecked());
   assert(!(await pick("Shooting Cans").isChecked()));
@@ -245,7 +267,8 @@ export async function testJourney(
       "出撃プラン",
       "マップ",
       "タスク",
-      "アイテム・鍵",
+      "アイテム",
+      "鍵",
       "弾薬",
       "ストーリー",
       "設定",
@@ -260,6 +283,6 @@ export async function testJourney(
     }
   }
   console.log(
-    "PWA journey OK: search, map, add, bulk, packed, report, undo, briefing, eight pages at six widths",
+    "PWA journey OK: search, map, add, bulk, packed, report, undo, briefing, nine pages at six widths",
   );
 }

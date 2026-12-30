@@ -69,7 +69,12 @@ function TaskRoute({ t, compact = false }: { t: Task; compact?: boolean }) {
       set(
         {
           map: chosen.map.id,
-          chosen: chosen === plan && p.chosen ? [...p.chosen, t.id] : null,
+          chosen:
+            chosen === plan && p.chosen
+              ? [...p.chosen, t.id]
+              : entry.access === "ready"
+                ? null
+                : [...chosen.ready.map((e) => e.task.id), t.id],
         },
         chosen === plan
           ? t.name + " を出撃対象に追加しました"
@@ -392,7 +397,9 @@ export function Tasks({
             {addToPlan ? (
               <>
                 <b>{plan.map.name}</b>{" "}
-                で進められるタスクは「進行中に」で今回の出撃にも追加します。
+                {p.chosen === null
+                  ? "のタスクを「進行中に」すると、鍵OKのものを今回の出撃にも追加します。"
+                  : "で進められるタスクは「進行中に」で今回の出撃にも追加します。"}
               </>
             ) : (
               "別のマップでの登録は今回の出撃対象を変更しません。"
@@ -728,7 +735,7 @@ export function Story() {
         {chapters.map((t, i) => {
           const active = p.status[t.id] === "active",
             done = p.status[t.id] === "complete",
-            cur = visibleGoals(t, p)[0];
+            cur = visibleGoals(t, p).find((o) => !o.optional);
           const n = done
             ? t.objectives.length
             : t.objectives.filter((o) => !remaining(p, t, o)).length;

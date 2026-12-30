@@ -251,10 +251,7 @@ export function BriefGoals({
                 {t.name}
               </h3>
               {goals.map((o) => (
-                <div
-                  key={o.id}
-                  className={"brief-line" + (o.optional ? " optional" : "")}
-                >
+                <div key={o.id} className="brief-line">
                   <div>
                     {data.map(
                       (pin, n) =>
@@ -284,7 +281,7 @@ export function BriefGoals({
                           </button>
                         ),
                     )}
-                    {o.optional && "任意 · "}
+
                     {o.text}
                     {o.count > 1 && <b> 残り {remaining(p, t, o)}</b>}
                   </div>

@@ -444,6 +444,7 @@ const raidTypes = [
 export function here(t: Task, p: Profile, m: string) {
   return visibleGoals(t, p).filter(
     (o) =>
+      !o.optional &&
       raidTypes.includes(o.type) &&
       (o.maps.includes(m) ||
         (!o.maps.length && ["shoot", "extract", "useItem"].includes(o.type))),
@@ -716,7 +717,7 @@ export function plans(c: Catalog, p: Profile) {
     .map((map) => {
       const candidates = valid
         .map((task) => ({ task, goals: here(task, p, map.id) }))
-        .filter((e) => e.goals.some((o) => !o.optional))
+        .filter((e) => e.goals.length > 0)
         .map((e) => ({ ...e, access: keyAccess(e.goals, p, map.id) }));
       const ready = candidates.filter((e) => e.access === "ready");
       const conditional = candidates.filter(
@@ -725,7 +726,7 @@ export function plans(c: Catalog, p: Profile) {
       const partial = candidates.filter((e) => e.access === "partial").length;
       const entries = p.rank === "所持鍵のみ" ? ready : candidates;
       const finishable = new Set(
-        entries
+        ready
           .filter(
             ({ task, goals }) =>
               !task.story &&
@@ -740,7 +741,7 @@ export function plans(c: Catalog, p: Profile) {
           .map((e) => e.task.id),
       );
       const count = entries.length;
-      const xp = entries.reduce(
+      const xp = ready.reduce(
         (n, e) => n + (finishable.has(e.task.id) ? e.task.xp : 0),
         0,
       );
@@ -756,12 +757,12 @@ export function plans(c: Catalog, p: Profile) {
           ),
       ).length;
       const score = {
-        同時進行: count,
+        同時進行: ready.length,
         経験値: xp,
-        Kappa: entries.filter((e) => e.task.kappa).length,
-        ストーリー: entries.filter((e) => e.task.story).length,
+        Kappa: ready.filter((e) => e.task.kappa).length,
+        ストーリー: ready.filter((e) => e.task.story).length,
         後続解放: unlock,
-        所持鍵のみ: count,
+        所持鍵のみ: ready.length,
       }[p.rank];
       return {
         map,
@@ -779,20 +780,34 @@ export function plans(c: Catalog, p: Profile) {
     .sort(
       (a, b) =>
         b.score - a.score ||
-        b.count - a.count ||
+        b.ready.length - a.ready.length ||
         b.xp - a.xp ||
+        Number(!!b.count) - Number(!!a.count) ||
         a.map.name.localeCompare(b.map.name),
     );
 }
+type Plan = ReturnType<typeof plans>[number];
+
+// null follows the key inventory. An array (including []) is an explicit selection.
+export function selectedEntries(plan: Plan, chosen: Profile["chosen"]) {
+  return chosen === null
+    ? plan.ready
+    : plan.entries.filter((e) => chosen.includes(e.task.id));
+}
+
 export type Result = "生還" | "死亡" | "ランスルー";
 export function settle(
   p: Profile,
   entries: Entry[],
   changes: Record<string, number>,
   outcome: Result,
+  completed: string[] = [],
 ) {
   const progress = { ...p.progress };
-  for (const { task: t, goals } of entries)
+  let next = p;
+  for (const { task: t, goals } of entries) {
+    if (completed.includes(t.id) && p.status[t.id] === "active")
+      next = mark(next, t.id, "complete");
     for (const o of goals) {
       const id = uid(t, o);
       if (
@@ -806,7 +821,8 @@ export function settle(
           (progress[id] || 0) + Math.max(0, changes[id]),
         );
     }
-  return { ...p, progress, chosen: null, packed: [], map: "" };
+  }
+  return { ...next, progress, chosen: null, packed: [], map: "" };
 }
 
 // User changes should only invalidate preparation that is no longer applicable.
@@ -820,19 +836,25 @@ export function reconcile(
   const old = before.find((r) => r.map.id === previous.map) || before[0];
   const after = plans(c, next);
   const area = after.find((r) => r.map.id === (next.map || old?.map.id));
-  if (!area || area.map.id !== old?.map.id)
-    return { ...next, map: area?.map.id || "", chosen: null, packed: [] };
+  if (!area) return { ...next, map: "", chosen: null, packed: [] };
   const chosen =
     next.chosen?.filter((id) => area.entries.some((e) => e.task.id === id)) ??
     null;
+  if (area.map.id !== old?.map.id) {
+    // A jump from a task can explicitly select targets on the new map.
+    return {
+      ...next,
+      map: area.map.id,
+      chosen: next.chosen === previous.chosen ? null : chosen,
+      packed: [],
+    };
+  }
   const packedGoods = (
-    entries: Entry[],
+    plan: Plan,
     profile: Profile,
     selection: string[] | null,
   ) => {
-    const selected = entries.filter(
-      (e) => !selection || selection.includes(e.task.id),
-    );
+    const selected = selectedEntries(plan, selection);
     return new Map(
       pack(selected, profile, area.map.id).goods.map(([k, v]) => [
         area.map.id + k,
@@ -840,8 +862,8 @@ export function reconcile(
       ]),
     );
   };
-  const oldGoods = packedGoods(old.entries, previous, previous.chosen);
-  const newGoods = packedGoods(area.entries, next, chosen);
+  const oldGoods = packedGoods(old, previous, previous.chosen);
+  const newGoods = packedGoods(area, next, chosen);
   const packed = next.packed.filter((k) => {
     const item = newGoods.get(k);
     if (!item || item.n > (oldGoods.get(k)?.n ?? 0)) return false;

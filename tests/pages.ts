@@ -213,28 +213,60 @@ try {
   await page.getByText(/オフラインです/).waitFor();
   await button("地図を開く").first().click();
   if (!live) {
-    const label = page.locator(".exit-name");
+    const label = page.locator(".exit-pmc .exit-name");
+    const scav = page.locator(".exit-pin.exit-scav");
+    const pmc = page.locator(".exit-pin.exit-pmc");
+    const shared = page.locator(".exit-pin.exit-shared");
+    await scav.waitFor();
+    assert(await shared.isVisible());
+    assert.equal(
+      await scav
+        .locator("b")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(99, 181, 255)",
+    );
+    const a = (await scav.boundingBox())!,
+      b = (await pmc.boundingBox())!;
+    assert(
+      Math.abs(a.x - b.x) >= a.width || Math.abs(a.y - b.y) >= a.height,
+      "Overlapping PMC/SCAV exits",
+    );
     await label.waitFor();
     assert.equal(await label.innerText(), "Exit");
     await button("表示設定").click();
     await button("脱出地点名").click();
     await label.waitFor({ state: "hidden" });
-    assert(await page.locator(".exit-pin").isVisible());
+    assert(await pmc.isVisible());
     await button("脱出地点名").click();
     await label.waitFor();
     await page.locator(".exit-list summary").click();
-    await button("Exit").click();
+    await page.locator(".exit-list .exit-pmc").click();
     await page
       .locator(".leaflet-popup-content")
       .filter({ hasText: "Exit" })
       .waitFor();
     await page.locator(".leaflet-popup-close-button").click();
     await button("表示設定").click();
-    await button("脱出候補").click();
+    await button("PMC脱出").click();
+    assert(
+      !(await pmc.count()) && (await shared.count()) && (await scav.count()),
+    );
+    await button("SCAV脱出").click();
     assert.equal(await page.locator(".exit-pin, .exit-list").count(), 0);
     assert(await button("脱出地点名").isDisabled());
-    await button("脱出候補").click();
+    await button("PMC脱出").click();
+    assert(
+      !(await scav.count()) && (await shared.count()) && (await pmc.count()),
+    );
+    await button("SCAV脱出").click();
     await page.keyboard.press("Escape");
+    await page.locator(".exit-list summary").click();
+    await page.locator(".exit-list .exit-scav").click();
+    await page
+      .locator(".leaflet-popup-content")
+      .filter({ hasText: "SCAV" })
+      .waitFor();
+    await page.locator(".leaflet-popup-close-button").click();
     await fit();
   }
   await button("階別図").click();

@@ -141,6 +141,7 @@ export function nearbyCandidates(points: Candidate[]) {
 // Offsets are in screen pixels. The route and anchor dots stay at the real coordinates.
 type Pixel = { x: number; y: number };
 type Extents = { left: number; right: number; top: number; bottom: number };
+export type MarkerVisibility = (position: Pixel, box: Extents) => boolean;
 export function spread(
   points: Pixel[],
   gap: number,
@@ -149,7 +150,7 @@ export function spread(
   layout?: {
     markers: { group: boolean; floor: boolean }[];
     exitRadius: number;
-    visible?: (position: Pixel, box: Extents) => boolean;
+    visible?: MarkerVisibility;
   },
 ) {
   const placed: Pixel[] = [];

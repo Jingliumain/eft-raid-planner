@@ -1,5 +1,5 @@
 // Measure labels in viewport pixels after Leaflet moves the markers. Keep
-// the exact exit point fixed and move only its caption, never a task pin.
+// captions away from task numbers and the visible exit icons.
 type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 const overlaps = (a: Box, b: Box) =>
   a.left < b.right + 3 &&
@@ -66,15 +66,24 @@ export function layoutExitLabels(canvas: HTMLElement) {
   // Give the most constrained markers first choice. Crowded names remain
   // accessible via the exit list, popup and keyboard focus.
   const occupied: Box[] = [];
+  const placed = new Map<string, Box>();
   for (const { el, pin, options } of labels.sort(
     (a, b) => a.options.length - b.options.length,
   )) {
-    const box = options.find(
-      (b) => !occupied.some((other) => overlaps(b, other)),
-    );
+    // Nearby PMC and SCAV exits can have the same name. Keep both
+    // interactive markers, but print the name once until zoom separates them.
+    const name = el.textContent || "";
+    const other = placed.get(name);
+    const duplicate =
+      other &&
+      Math.hypot(pin.left - other.left, pin.top - other.top) < pin.width * 1.65;
+    const box =
+      !duplicate &&
+      options.find((b) => !occupied.some((other) => overlaps(b, other)));
     el.toggleAttribute("data-placed", !!box);
     if (!box) continue;
     occupied.push(box);
+    placed.set(name, pin);
     el.style.left = Math.round(box.left - pin.left) + "px";
     el.style.top = Math.round(box.top - pin.top) + "px";
   }

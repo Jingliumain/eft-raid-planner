@@ -52,7 +52,8 @@ test("Customs: skip the indirect key, obsolete hand-in location and completed go
   let plan = plans(c, p)[0];
   assert.equal(plan.ready.length, 0);
   assert.equal(plan.partial, 0);
-  assert.equal(plan.candidates[0].goals[1].keyHint?.ids[0], dorm214);
+  assert.equal(plan.candidates[0].goals.length, 1);
+  assert.equal(plan.candidates[0].task.objectives[1].keyHint?.ids[0], dorm214);
   assert.deepEqual(
     missingKeys(plan.candidates, p, map).map((g) => g.ids),
     [[dorm203], [dorm303]],

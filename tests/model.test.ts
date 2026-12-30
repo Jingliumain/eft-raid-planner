@@ -13,6 +13,7 @@ import {
   pack,
   splitSupplies,
   plans,
+  selectedEntries,
   settle,
   uid,
   visibleGoals,
@@ -580,4 +581,137 @@ test("cache retains the difference between any map and objectives on a particula
   assert.equal(taskLocation(saved.tasks[0], saved.maps), "Ground Zero");
   assert.equal(taskLocation(saved.tasks[1], saved.maps), "任意のマップ");
   assert.deepEqual(saved.tasks[1].objectives[0].maps, ["sandbox"]);
+});
+
+test("key-ready counts rank Woods 15 above Customs 14/17 and Shoreline 13/16", () => {
+  const destinations = [
+    ["Customs", 17, 14],
+    ["Shoreline", 16, 13],
+    ["Woods", 15, 15],
+  ] as const;
+  const tasks = destinations.flatMap(([map, count, ready]) =>
+    Array.from({ length: count }, (_, i) =>
+      task(map + i, {
+        xp: i < ready ? 200 : 50000,
+        kappa: true,
+        objectives: [
+          goal("visit", { maps: [map], keys: i < ready ? [] : [["dorm"]] }),
+        ],
+      }),
+    ),
+  );
+  const c = catalog(...tasks);
+  c.maps = destinations.map(([id]) => ({ ...c.maps[0], name: id, id }));
+  const p = tasks.reduce((p, t) => mark(p, t.id, "active"), fresh());
+  for (const rank of [
+    "同時進行",
+    "経験値",
+    "Kappa",
+    "後続解放",
+    "ストーリー",
+    "所持鍵のみ",
+  ] as const) {
+    const ranked = plans(c, { ...p, rank });
+    assert.deepEqual(
+      ranked.map((r) => r.map.name),
+      ["Woods", "Customs", "Shoreline"],
+    );
+    assert.deepEqual(
+      ranked.map((r) => r.xp),
+      [3000, 2800, 2600],
+    );
+  }
+  const customs = plans(c, p)[1];
+  assert.equal(selectedEntries(customs, null).length, 14);
+  assert.equal(selectedEntries(customs, []).length, 0);
+  assert.equal(selectedEntries(customs, ["Customs16"])[0].access, "blocked");
+  const owned = plans(c, { ...p, keys: ["dorm"] })[0];
+  assert.equal(owned.map.name, "Customs");
+  assert.equal(selectedEntries(owned, null).length, 17);
+});
+
+test("optional tasks stay in detail only, preserve progress and never make key-locked tasks ready", () => {
+  const optional = goal("optional", { optional: true, maps: ["a", "b"] });
+  const lock = goal("locked", { keys: [["key"]] });
+  const fight = goal("fight", { text: "任意のボスを倒す" });
+  const c = catalog(
+    task("blocked", { objectives: [lock, optional] }),
+    task("partial", { objectives: [lock, fight] }),
+    task("conditional", {
+      objectives: [{ ...lock, keyCondition: "出現位置による" }],
+    }),
+    task("follow", { req: [{ task: "blocked", status: ["complete"] }] }),
+  );
+  const p = c.tasks
+    .slice(0, 3)
+    .reduce((p, t) => mark(p, t.id, "active"), fresh());
+  const [a, b] = plans(c, p);
+  assert.equal(a.map.id, "a");
+  assert.deepEqual(
+    a.entries.map((e) => e.access),
+    ["blocked", "partial", "conditional"],
+  );
+  assert.equal(a.ready.length, 0);
+  assert.equal(a.entries[0].goals.length, 1);
+  assert.equal(a.entries[1].goals[1].text, "任意のボスを倒す");
+  assert.equal(b.count, 0);
+  assert.equal(a.unlock, 0);
+  assert.equal(visibleGoals(c.tasks[0], p).length, 2);
+  assert.equal(plans(c, { ...p, keys: ["key"] })[0].unlock, 1);
+});
+
+test("raid completion only marks explicitly submitted active entries, preserving counters and outcome rules", () => {
+  const c = catalog(
+    task("one", {
+      objectives: [
+        goal("kill", { type: "shoot", count: 4 }),
+        goal("recover", { type: "findQuestItem" }),
+      ],
+    }),
+    task("two"),
+    task("other"),
+  );
+  const p = c.tasks.reduce((p, t) => mark(p, t.id, "active"), fresh());
+  p.progress = { "one/kill": 1, "one/optional": 1 };
+  const entries = plans(c, p)[0].entries.slice(0, 2);
+  const next = settle(
+    p,
+    entries,
+    { "one/kill": 1, "one/recover": 1, "two/two": 1 },
+    "死亡",
+    ["one", "other"],
+  );
+  assert.deepEqual(next.status, {
+    one: "complete",
+    two: "active",
+    other: "active",
+  });
+  assert(next.completedAt.one > 0);
+  assert.deepEqual(next.progress, {
+    "one/kill": 2,
+    "one/optional": 1,
+    "two/two": 1,
+  });
+  assert.equal(p.status.one, "active");
+  assert.deepEqual(p.completedAt, {});
+});
+
+test("map changes clear previous choices but a direct task jump includes the requested locked target", () => {
+  const c = catalog(
+    task("a"),
+    task("b", {
+      objectives: [goal("item", { maps: ["b"], keys: [["key"]] })],
+    }),
+  );
+  const p = mark(mark(fresh(), "a", "active"), "b", "active");
+  p.map = "a";
+  p.chosen = ["a"];
+  p.packed = ["a持込|marker|"];
+  const auto = reconcile(c, p, { ...p, map: "b" });
+  assert.equal(auto.chosen, null);
+  assert.deepEqual(auto.packed, []);
+  assert.equal(selectedEntries(plans(c, auto)[1], auto.chosen).length, 0);
+  const jump = reconcile(c, p, { ...p, map: "b", chosen: ["b"] });
+  assert.deepEqual(jump.chosen, ["b"]);
+  assert.deepEqual(jump.packed, []);
 });

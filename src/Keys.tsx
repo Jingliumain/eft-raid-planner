@@ -178,7 +178,7 @@ function ShoppingRows({
 }
 
 export function KeyOverview() {
-  const { plan, p, set, go } = useStore();
+  const { plan, entries, p, set, go } = useStore();
   const [explained, explain] = useState(false);
   const { ready, conditional, partial, candidates, map } = plan;
   const total = candidates.length,
@@ -222,24 +222,21 @@ export function KeyOverview() {
           </div>
         </div>
         <div className="row wrap key-actions">
-          {!filtered && ready.length > 0 && ready.length < total && (
+          {p.chosen !== null && (
             <button
               onClick={() =>
-                set(
-                  { map: map.id, chosen: ready.map((e) => e.task.id) },
-                  "鍵OKの" + ready.length + "件を選択しました",
-                )
+                set({ map: map.id, chosen: null }, "鍵OKの自動選択に戻しました")
               }
             >
-              鍵OKの{ready.length}件を選択
+              鍵OKの{ready.length}件に戻す
             </button>
           )}
-          {(filtered || p.chosen) && (
+          {(filtered || (entries.length > 0 && entries.length < total)) && (
             <button
               onClick={() =>
                 set({
                   map: map.id,
-                  chosen: null,
+                  chosen: candidates.map((e) => e.task.id),
                   rank: filtered ? "同時進行" : p.rank,
                 })
               }
@@ -247,12 +244,12 @@ export function KeyOverview() {
               全件を選択
             </button>
           )}
-          <button onClick={() => go("アイテム・鍵", "鍵")}>鍵を管理</button>
+          <button onClick={() => go("鍵")}>鍵を管理</button>
         </div>
       </div>
       {explained && (
         <small>
-          選択前の全件が対象です。進行可には鍵不要も含みます。一部可は、鍵が足りなくても別の目標を進められるタスクです。
+          初期選択とランキングの対象は「鍵OK」のタスクです。鍵不要のものも含みます。一部可は、鍵が足りなくても別の目標を進められるタスクです。
           {conditional > 0 &&
             "「場所次第」は回収品が施錠された部屋に出た場合に鍵が必要です。"}
         </small>

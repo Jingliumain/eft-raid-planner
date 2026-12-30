@@ -150,7 +150,7 @@ try {
   assert(zoomed!.width > before!.width);
   await button("2F").click();
   await button("表示設定").click();
-  for (const label of ["鍵の場所", "巡回順", "脱出候補"])
+  for (const label of ["鍵の場所", "巡回順", "PMC脱出", "SCAV脱出"])
     await button(label).click();
   await image.waitFor();
   const after = await image.boundingBox();
@@ -239,13 +239,19 @@ try {
   if (offline) {
     const ready = page.locator(".key-status strong");
     assert.equal(await ready.innerText(), "3");
+    const water = page.getByLabel("Operation Aquarius を出撃対象にする");
+    assert(!(await water.isChecked()));
+    await button("全件を選択").click();
+    assert(await water.isChecked());
+    await button("鍵OKの3件に戻す").click();
+    assert(!(await water.isChecked()));
     await page.locator(".missing-keys summary").click();
     await page
       .locator(".shopping-row")
       .getByLabel("Dorm room 206 key を所持")
       .click();
     assert.equal(await ready.innerText(), "4");
-    await button("全件を選択").click();
+    assert(await water.isChecked());
     await page.locator(".missing-keys").waitFor({ state: "detached" });
     const task = page.getByRole("checkbox", { name: "Debut を出撃対象にする" });
     const beacon = page.getByRole("checkbox", { name: /beacon/ }),
@@ -297,8 +303,11 @@ try {
     .first()
     .check();
   await page.getByText("アーマー別の目安").waitFor();
-  await nav("アイテム・鍵");
-  await button("鍵").click();
+  await nav("アイテム");
+  await button("すべて").click();
+  assert.equal(await page.locator(".item-grid input").count(), 0);
+  await nav("鍵");
+  await button("すべての鍵").waitFor();
   await page.locator(".line input").first().check();
   await nav("設定");
   const download = page.waitForEvent("download");

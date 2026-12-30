@@ -669,7 +669,7 @@ header {
     display: none;
   }
 }
-@media (max-height: 740px) and (min-width: 801px) {
+@media (max-height: 850px) and (min-width: 801px) {
   .brand {
     padding-block: 0.8rem;
   }

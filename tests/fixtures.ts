@@ -112,6 +112,8 @@ const records: Record<string, unknown> = {
         normalizedName: "ground-zero",
         extracts: [
           { name: "Exit", faction: "pmc", position: { x: 20, z: 10 } },
+          { name: "Crossroads", faction: "scav", position: { x: 20, z: 10 } },
+          { name: "Shared", faction: "shared", position: { x: 75, z: 14 } },
         ],
         locks: [{ key: "room", position: { x: 50, z: 30 } }],
       },

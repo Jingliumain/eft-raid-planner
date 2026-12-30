@@ -134,7 +134,6 @@
 .entry > div {
   min-width: 0;
 }
-.entry .optional,
 .key-hint {
   color: var(--muted);
 }
@@ -674,9 +673,6 @@
   white-space: nowrap;
   color: var(--gold);
 }
-.entry-goal.optional p {
-  color: var(--muted);
-}
 .entry-goal .key-options,
 .entry-goal .key-hint {
   flex-basis: 100%;
@@ -712,17 +708,6 @@
 .summary-list .entry-goal p {
   font-size: 0.85rem;
   line-height: 1.5;
-}
-.optional-list {
-  margin-top: 0.25rem;
-}
-.optional-list summary,
-.optional-list p {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-.optional-list p {
-  margin: 0.25rem 0;
 }
 .next-actions {
   display: grid;
@@ -891,6 +876,18 @@
   padding: 0.32rem 0.5rem;
   font-size: 0.82rem;
   flex: none;
+}
+.report-actions {
+  margin-left: auto;
+}
+.report-complete {
+  color: var(--mint);
+  border-color: #416f61;
+  background: #142725;
+}
+.report-complete[aria-pressed="true"] {
+  color: #082a22;
+  background: var(--mint);
 }
 .report-task .line {
   padding: 0;
