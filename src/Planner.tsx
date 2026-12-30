@@ -4,6 +4,7 @@ import {
   Backpack,
   CheckCheck,
   ChevronRight,
+  Circle,
   CircleCheck,
   ClipboardList,
   Compass,
@@ -905,12 +906,8 @@ export function Report({ close }: { close: () => void }) {
                     )
                   }
                 >
-                  <CircleCheck size={16} />
-                  {done
-                    ? "完了を記録予定"
-                    : t.story
-                      ? "章を完了"
-                      : "タスク完了"}
+                  {done ? <CircleCheck size={16} /> : <Circle size={16} />}
+                  {t.story ? "章を完了" : "タスク完了"}
                 </button>
               </div>
             </div>

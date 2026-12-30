@@ -885,7 +885,7 @@
   border-color: #416f61;
   background: #142725;
 }
-.report-complete[aria-pressed="true"] {
+.report-task .report-complete[aria-pressed="true"] {
   color: #082a22;
   background: var(--mint);
 }

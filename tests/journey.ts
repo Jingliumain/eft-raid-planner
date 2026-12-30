@@ -155,6 +155,22 @@ export async function testJourney(
   await page.locator(".report-footer").getByText("1 目標を更新").waitFor();
   await complete.click();
   assert.equal(await complete.getAttribute("aria-pressed"), "true");
+  // The pointer stays over the button after a click. Its selected state
+  // must keep the light fill even when the generic hover style applies.
+  await complete.hover();
+  await page.waitForFunction(
+    () => {
+      const selected = document.querySelector(
+        ".report-complete[aria-pressed=true]",
+      );
+      return (
+        selected &&
+        getComputedStyle(selected).backgroundColor === "rgb(114, 221, 188)"
+      );
+    },
+    undefined,
+    { timeout: 2500 },
+  );
   await complete.click();
   assert.equal(await complete.getAttribute("aria-pressed"), "false");
   await complete.click();

@@ -74,6 +74,7 @@ function Links({
 
 function Sync({ app }: { app: WebApp }) {
   const { c, busy, refresh } = useStore();
+  const label = busy ? "更新中…" : "データ更新";
   return (
     <div className="sync">
       {web && app.canInstall && (
@@ -84,12 +85,12 @@ function Sync({ app }: { app: WebApp }) {
       <small>最終更新 {new Date(c.updated).toLocaleDateString("ja-JP")}</small>
       <button
         disabled={busy}
-        aria-label="データ更新"
+        aria-label={label}
         title="データ更新"
         onClick={refresh}
       >
         <RefreshCw size={16} className={busy ? "spinning" : ""} />
-        <span>{busy ? "更新中…" : "データ更新"}</span>
+        <span>{label}</span>
       </button>
     </div>
   );
