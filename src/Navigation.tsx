@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { pages, useStore, type Page } from "./store";
 import { HelpButton, Modal } from "./ui";
-import { web, type useWebApp } from "./web";
+import type { useWebApp } from "./web";
 
 const icons = [
   Compass,
@@ -77,7 +77,7 @@ function Sync({ app }: { app: WebApp }) {
   const label = busy ? "更新中…" : "データ更新";
   return (
     <div className="sync">
-      {web && app.canInstall && (
+      {app.canInstall && (
         <button onClick={app.install}>
           <Download size={16} /> <span>アプリをインストール</span>
         </button>

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Download,
   Upload,
@@ -8,12 +8,14 @@ import {
   ShieldAlert,
   Info,
 } from "lucide-react";
-import { fresh, modes, type Profile } from "./model";
+import { modes, type Profile } from "./model";
 import { get, readBackup, external } from "./data";
 import { exportFile, seasonCopy } from "./backup";
 import { useStore } from "./store";
 import { Faction } from "./ui";
-import { web } from "./web";
+import { backupChanges, historyLimit, listBackups } from "./storage";
+import { version } from "../package.json";
+
 export function SeasonCopy({
   source,
   copy,
@@ -28,7 +30,7 @@ export function SeasonCopy({
       <div className="panel">
         <h2>通常 PvP からの引き継ぎ</h2>
         <p>
-          このブラウザまたはアプリには通常 PvP
+          このブラウザには通常 PvP
           の記録がありません。記録した環境で開いてください。
         </p>
       </div>
@@ -80,7 +82,14 @@ export function SeasonCopy({
 }
 
 export function Settings({ children }: { children: React.ReactNode }) {
-  const { p, c, mode, set, importProgress, backup, refresh, busy } = useStore();
+  const { p, c, mode, set, importProgress, backup, reset, refresh, busy } =
+    useStore();
+  const [historyOpen, showHistory] = useState(false);
+  const [history, setHistory] =
+    useState<Awaited<ReturnType<typeof listBackups>>>();
+  const [selection, select] = useState("");
+  const selected =
+    history?.find((entry) => entry.key === selection) ?? history?.[0];
   const [message, notify] = useState("");
   const [openTraders] = useState(
     () => matchMedia("(min-width: 801px)").matches,
@@ -92,6 +101,51 @@ export function Settings({ children }: { children: React.ReactNode }) {
       notify(await importProgress(file));
     } catch (e) {
       notify("取り込み失敗　" + String(e));
+    }
+  }
+  useEffect(() => {
+    if (!historyOpen) return;
+    let live = true;
+    const refreshHistory = () =>
+      listBackups()
+        .then((entries) => {
+          if (live) setHistory(entries);
+        })
+        .catch(() => {
+          if (live) {
+            setHistory(undefined);
+            notify("自動バックアップを確認できませんでした。");
+          }
+        });
+    void refreshHistory();
+    backupChanges.addEventListener("change", refreshHistory);
+    window.addEventListener("focus", refreshHistory);
+    return () => {
+      live = false;
+      backupChanges.removeEventListener("change", refreshHistory);
+      window.removeEventListener("focus", refreshHistory);
+    };
+  }, [historyOpen]);
+  async function useSnapshot(restore: boolean) {
+    if (!selected) return;
+    try {
+      const raw = await get(selected.key);
+      if (!raw) throw Error("保存データが見つかりません。");
+      const archive = readBackup(raw);
+      if (restore) {
+        await load(
+          new File([raw], "EFT-history.json", { type: "application/json" }),
+        );
+      } else {
+        const name =
+          selected.key === "profiles:reset"
+            ? "before-reset"
+            : selected.key.slice(-10);
+        exportFile(archive, "EFT-history-" + name);
+        notify("自動バックアップをJSONで書き出しました");
+      }
+    } catch (error) {
+      notify("自動バックアップを開けませんでした。 " + String(error));
     }
   }
   async function recovery() {
@@ -178,13 +232,7 @@ export function Settings({ children }: { children: React.ReactNode }) {
             バックアップと復元
           </h2>
           <p>
-            {web
-              ? "Windows版から移すには、Windows版の設定で「JSONで保存」を押し、ここで「読み込む」を選びます。自動同期はありません。"
-              : "進捗は端末内で保存します。"}
-          </p>
-          <p>
-            <b className="gold">復元は全モードを置き換えます。</b>
-            確認画面で件数を確認してください。TarkovTrackerの対応形式では、現在のモードの完了・失敗だけを統合します。
+            全モードの進捗をまとめて保存します。機種変更やサイトデータの削除前には、JSONを端末に残してください。
           </p>
           <div className="row wrap">
             <button className="primary" onClick={backup}>
@@ -206,6 +254,46 @@ export function Settings({ children }: { children: React.ReactNode }) {
             />
             <button onClick={recovery}>取り込み前のJSONを保存</button>
           </div>
+          <p className="hint">
+            <b className="gold">復元は全モードを置き換えます。</b>
+            旧Windows版のJSONも読み込めます。TarkovTrackerの対応形式は選択中のモードに完了・失敗のみ統合します。
+          </p>
+          <details
+            className="local-history"
+            onToggle={(e) => showHistory(e.currentTarget.open)}
+          >
+            <summary>自動バックアップ</summary>
+            <p className="hint">
+              記録済みの進捗をその日初めて変更する前に、全モードをこのブラウザに保存します。変更した日の直近
+              {historyLimit}
+              日分と初期化前の1回分が残ります。サイトデータを消すと履歴も消えます。
+            </p>
+            {selected ? (
+              <div className="row wrap">
+                <select
+                  aria-label="バックアップを選択"
+                  value={selected.key}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {history?.map((entry) => (
+                    <option key={entry.key} value={entry.key}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+                <button onClick={() => void useSnapshot(true)}>
+                  復元内容を確認
+                </button>
+                <button onClick={() => void useSnapshot(false)}>
+                  履歴をJSONで保存
+                </button>
+              </div>
+            ) : (
+              history && (
+                <p className="hint">保存された履歴はまだありません。</p>
+              )
+            )}
+          </details>
           <p role="status">{message}</p>
         </div>
         {children}
@@ -217,13 +305,18 @@ export function Settings({ children }: { children: React.ReactNode }) {
         </h2>
         <p>
           選択中の {modes[mode]}{" "}
-          の進捗と設定を消去します。先にバックアップを保存してください。
+          の進捗と設定を消去します。初期化前の全モードを1回分だけ自動バックアップに残します。
         </p>
         <button
           className="danger"
           onClick={() => {
-            if (confirm(modes[mode] + " の現在の進捗と設定を初期化しますか？"))
-              set(fresh(), modes[mode] + " の進捗を初期化しました");
+            if (
+              confirm(
+                modes[mode] +
+                  " の現在の進捗と設定を初期化しますか？前回の初期化前の履歴は置き換わります。",
+              )
+            )
+              void reset();
           }}
         >
           このモードを初期化
@@ -248,7 +341,7 @@ export function Settings({ children }: { children: React.ReactNode }) {
           最終取得　{new Date(c.updated).toLocaleString("ja-JP")}
         </p>
         <p>
-          {web ? "Web 版 v0.3.2" : "Windows 版 v0.1.2"}
+          Web 版 v{version}
           　非公式の無料ファンツールです。Battlestate Games
           との提携はありません。
         </p>

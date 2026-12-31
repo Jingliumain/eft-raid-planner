@@ -19,11 +19,11 @@ import {
   fetchCatalog,
   readBackup,
   readCatalog,
-  replaceProfiles,
   type Archive,
 } from "./data";
+import { profileStore, SaveConflict } from "./storage";
 import { saveQueue, trackerProfile, exportFile, preview } from "./backup";
-import { web, useWebApp, WebSettings, WebStatus } from "./web";
+import { useWebApp, WebSettings, WebStatus } from "./web";
 import { withFailedRetreat } from "./failedRetreat";
 import { seasonProgress, withSeasonTasks } from "./season";
 import { withKeyRules } from "./keyRules";
@@ -48,29 +48,30 @@ import "./tasks.css";
 import "./map.css";
 import "./reference.css";
 
-const queueSave = saveQueue((next, previous) =>
-  previous === undefined
-    ? put("profiles", next)
-    : replaceProfiles(previous, next),
-);
+const profiles = profileStore();
+const queueSave = saveQueue(profiles.write);
 // Avoid a prompt on normal navigation. Warn only if the player closes
 // or reloads the web app while a queued profile write is still pending.
 function useProgressSave() {
   const [slow, setSlow] = useState(false);
   const pending = useRef(0);
-  async function save(next: Archive, previous?: Archive) {
+  async function save(
+    next: Archive,
+    previous?: Archive,
+    recovery?: "previous" | "reset",
+  ) {
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
-    if (web) window.addEventListener("beforeunload", guard);
+    window.addEventListener("beforeunload", guard);
     pending.current++;
     const timer = window.setTimeout(() => setSlow(true), 350);
     try {
-      await queueSave(next, previous);
+      await queueSave(next, previous, recovery);
     } finally {
       clearTimeout(timer);
-      if (web) window.removeEventListener("beforeunload", guard);
+      window.removeEventListener("beforeunload", guard);
       if (--pending.current === 0) setSlow(false);
     }
   }
@@ -160,7 +161,7 @@ function App() {
     (async () => {
       try {
         const [auth, last, sort, menu] = await Promise.all([
-          get("profiles"),
+          profiles.load(),
           get("mode"),
           get("taskOrder").catch(() => undefined),
           get("navCompact").catch(() => undefined),
@@ -332,9 +333,11 @@ function App() {
     setArchive(next);
     void save(next)
       .then(() => setSaveError(""))
-      .catch(() =>
+      .catch((error) =>
         setSaveError(
-          "進捗を保存できません。設定からバックアップしてください。",
+          error instanceof SaveConflict
+            ? error.message
+            : "進捗を保存できません。設定からバックアップしてください。",
         ),
       );
   }
@@ -347,6 +350,37 @@ function App() {
   }
   function backup() {
     exportFile(withProfile(p));
+  }
+  // Reset and undo replace an entire profile. Only dismiss the previous
+  // state after commit, including when the player immediately reloads.
+  async function replaceProfile(action: "reset" | "undo") {
+    if (importing || (action === "undo" && !notice)) return;
+    const reset = action === "reset";
+    const next = withProfile(reset ? fresh() : notice!.before);
+    setImporting(true);
+    try {
+      await save(next, reset ? withProfile(p) : undefined, "reset");
+      setArchive(next);
+      setSaveError("");
+      notify(
+        reset
+          ? {
+              message: modes[mode] + " の進捗を初期化しました",
+              before: p,
+              after: next,
+              key,
+            }
+          : undefined,
+      );
+    } catch (error) {
+      setSaveError(
+        error instanceof SaveConflict
+          ? error.message
+          : "保存できませんでした。進捗は変更していません。",
+      );
+    } finally {
+      setImporting(false);
+    }
   }
   async function copyRegular(profile: Profile) {
     if (
@@ -397,7 +431,8 @@ function App() {
       if (!confirm(question)) return "取り込みをキャンセルしました";
       try {
         await save(next, before);
-      } catch {
+      } catch (error) {
+        if (error instanceof SaveConflict) throw error;
         throw Error("保存できなかったため、進捗は変更していません。");
       }
       setFilters(noFilters);
@@ -423,6 +458,7 @@ function App() {
     weapon,
     setWeapon,
     importProgress,
+    reset: () => replaceProfile("reset"),
     backup,
     refresh,
     busy,
@@ -448,12 +484,8 @@ function App() {
         <button
           title={notice.message + " · 元に戻す"}
           aria-label="元に戻す"
-          onClick={() => {
-            // Reconciliation prunes inapplicable checks. Restore the complete
-            // pre-action snapshot, only if there has been no later edit.
-            persist(withProfile(notice.before));
-            notify(undefined);
-          }}
+          disabled={importing}
+          onClick={() => void replaceProfile("undo")}
         >
           <Undo2 size={16} />
           <b>元に戻す</b>
@@ -499,7 +531,7 @@ function App() {
             className={page === "マップ" ? "content map-page" : "content"}
             key={page + key}
           >
-            {web && <WebStatus app={app} />}
+            <WebStatus app={app} />
             {(saveError || error || c.warnings.length > 0) && (
               <div role="alert" className="warn">
                 {[saveError, error, ...c.warnings].filter(Boolean).join(" / ")}
@@ -552,7 +584,7 @@ function App() {
                     copy={copyRegular}
                   />
                 )}
-                {web && <WebSettings app={app} />}
+                <WebSettings app={app} />
               </Settings>
             )}
           </section>

@@ -313,6 +313,22 @@ table td:first-child .link {
 #backup-panel:target {
   border-color: var(--gold);
 }
+.local-history {
+  border-top: 1px solid var(--line);
+  margin-top: 0.75rem;
+}
+.local-history summary {
+  color: var(--gold);
+  font-weight: 650;
+  padding: 0.75rem 0 0.2rem;
+}
+.local-history select {
+  min-width: 0;
+  max-width: 100%;
+}
+.local-history .row {
+  margin-top: 0.6rem;
+}
 .credits {
   grid-column: 1/-1;
   grid-row: 2;

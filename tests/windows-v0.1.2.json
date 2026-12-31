@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "profiles": {
+    "regular": {
+      "level": 21,
+      "faction": "USEC",
+      "status": {
+        "sample1": "complete"
+      },
+      "progress": {},
+      "completedAt": {
+        "sample1": 1798659000000
+      },
+      "ll": {},
+      "rep": {},
+      "keys": ["test-key"],
+      "story": true,
+      "side": true,
+      "rank": "同時進行",
+      "map": "sandbox",
+      "chosen": ["sample0"],
+      "packed": [],
+      "setup": true,
+      "prestige": 0
+    },
+    "pve": {
+      "level": 37,
+      "faction": "BEAR",
+      "status": {
+        "sample0": "active"
+      },
+      "progress": {
+        "sample0/kill": 2
+      },
+      "completedAt": {},
+      "ll": {},
+      "rep": {},
+      "keys": [],
+      "story": true,
+      "side": true,
+      "rank": "同時進行",
+      "map": "",
+      "chosen": null,
+      "packed": [],
+      "setup": false,
+      "prestige": 0
+    },
+    "pvp-season:example": {
+      "level": 19,
+      "faction": "USEC",
+      "status": {
+        "sample1": "complete"
+      },
+      "progress": {},
+      "completedAt": {
+        "sample1": 1798659000000
+      },
+      "ll": {},
+      "rep": {},
+      "keys": ["test-key"],
+      "story": true,
+      "side": true,
+      "rank": "同時進行",
+      "map": "sandbox",
+      "chosen": [],
+      "packed": [],
+      "setup": true,
+      "prestige": 0
+    }
+  }
+}

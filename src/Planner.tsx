@@ -43,7 +43,6 @@ import { TaskRow } from "./Tasks";
 import { AccessBadge, GoalKeys, KeyOverview } from "./Keys";
 import { RaidSupplies } from "./Supplies";
 import { MapView } from "./Map";
-import { web } from "./web";
 import { routePins, colors } from "./route";
 
 function Start({ available }: { available: Task[] }) {
@@ -91,21 +90,19 @@ function Start({ available }: { available: Task[] }) {
           >
             進捗を登録 <ArrowRight size={17} />
           </button>
-          {web && (
-            <button
-              onClick={() => {
-                go("設定");
-                requestAnimationFrame(() =>
-                  document
-                    .getElementById("backup-panel")
-                    ?.scrollIntoView({ block: "start" }),
-                );
-              }}
-            >
-              <LogIn size={16} />
-              進捗を引き継ぐ
-            </button>
-          )}
+          <button
+            onClick={() => {
+              go("設定");
+              requestAnimationFrame(() =>
+                document
+                  .getElementById("backup-panel")
+                  ?.scrollIntoView({ block: "start" }),
+              );
+            }}
+          >
+            <LogIn size={16} />
+            進捗を引き継ぐ
+          </button>
         </div>
       </div>
       <div className="start-grid">

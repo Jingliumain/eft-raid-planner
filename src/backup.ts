@@ -75,7 +75,7 @@ export function preview(current: Archive, next: Archive) {
     if (!p) return "なし";
     const states = Object.values(p.status);
     return (
-      "進行中 " +
+      `Lv.${p.level}・鍵 ${p.keys.length}個・進行中 ` +
       states.filter((s) => s === "active").length +
       " 件・完了 " +
       states.filter((s) => s === "complete").length +
@@ -197,13 +197,17 @@ export function trackerProfile(
 }
 
 export function saveQueue(
-  write: (next: string, previous?: string) => Promise<void>,
+  write: (
+    next: string,
+    previous?: string,
+    recovery?: "previous" | "reset",
+  ) => Promise<void>,
 ) {
   let last = Promise.resolve();
-  return (a: Archive, before?: Archive) => {
+  return (a: Archive, before?: Archive, recovery?: "previous" | "reset") => {
     const next = JSON.stringify(a),
       previous = before && JSON.stringify(before);
-    last = last.catch(() => {}).then(() => write(next, previous));
+    last = last.catch(() => {}).then(() => write(next, previous, recovery));
     return last;
   };
 }

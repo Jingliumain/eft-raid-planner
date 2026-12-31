@@ -1,7 +1,7 @@
 {
   "name": "eft-raid-planner",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,6 @@
     "build:pages": "tsc --noEmit && vite build --mode pages && node scripts/build-pwa.mjs",
     "preview:pages": "vite preview --mode pages",
     "test:pages": "tsx tests/pages.ts",
-    "tauri": "tauri",
     "test": "node --import tsx --test tests/*.test.ts",
     "guide": "node scripts/guide.mjs",
     "smoke": "tsx tests/smoke.ts"
@@ -17,16 +16,12 @@
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
     "@fontsource/barlow-condensed": "6.0.1",
-    "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-opener": "^2.7.3",
-    "@tauri-apps/plugin-sql": "^2.7.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",

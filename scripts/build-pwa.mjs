@@ -5,7 +5,6 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 const out = "dist-pages";
@@ -23,20 +22,6 @@ const markup = readFileSync(index, "utf8").replace(
 );
 writeFileSync(index, markup);
 copyFileSync("pwa/manifest.webmanifest", join(out, "manifest.webmanifest"));
-execFileSync(process.execPath, [
-  "node_modules/@tauri-apps/cli/tauri.js",
-  "icon",
-  "public/mark.svg",
-  "-p",
-  "180",
-  "-p",
-  "192",
-  "-p",
-  "512",
-  "-o",
-  out,
-]);
-
 const worker = readFileSync("pwa/sw.js", "utf8");
 const files = readdirSync(out, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())

@@ -1,6 +1,3 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import Database from "@tauri-apps/plugin-sql";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   dialogueReason,
   type Area,
@@ -11,87 +8,10 @@ import {
   type Task,
 } from "./model";
 
-const native = isTauri();
-let db: Promise<Database> | undefined;
-function sqlite() {
-  return (db ??= Database.load("sqlite:planner.db").then(async (d) => {
-    await d.execute(
-      "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
-    );
-    return d;
-  }));
-}
-let webdb: Promise<IDBDatabase> | undefined;
-async function webDatabase() {
-  return (webdb ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open("raid-planner", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("kv");
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  }));
-}
-async function local(
-  key: string,
-  value?: string,
-  previous?: string,
-): Promise<string | undefined> {
-  const d = await webDatabase();
-  return new Promise((resolve, reject) => {
-    const tx = d.transaction(
-      "kv",
-      value === undefined ? "readonly" : "readwrite",
-    );
-    const store = tx.objectStore("kv");
-    let req: IDBRequest;
-    try {
-      if (previous !== undefined) store.put(previous, "profiles:previous");
-      req = value === undefined ? store.get(key) : store.put(value, key);
-      // All writes in the transaction have been queued, including the
-      // recovery copy. Start commit now in case the user closes the tab.
-      if (key === "profiles" && value !== undefined) tx.commit?.();
-    } catch (error) {
-      tx.abort();
-      reject(error);
-      return;
-    }
-    tx.oncomplete = () => resolve(req.result as string);
-    tx.onabort = () => reject(tx.error);
-  });
-}
-export async function get(key: string) {
-  if (!native) return local(key);
-  return (
-    await (
-      await sqlite()
-    ).select<{ v: string }[]>("SELECT v FROM kv WHERE k=$1", [key])
-  )[0]?.v;
-}
-export async function put(key: string, value: string) {
-  if (!native) {
-    await local(key, value);
-    return;
-  }
-  await (
-    await sqlite()
-  ).execute("INSERT OR REPLACE INTO kv(k,v) VALUES ($1,$2)", [key, value]);
-}
-// Keep the recovery copy and replacement in one durable transaction.
-export async function replaceProfiles(previous: string, next: string) {
-  if (!native) {
-    await local("profiles", next, previous);
-    return;
-  }
-  await (
-    await sqlite()
-  ).execute(
-    "INSERT OR REPLACE INTO kv(k,v) VALUES ('profiles:previous',$1),('profiles',$2)",
-    [previous, next],
-  );
-}
+export { get, put } from "./storage";
 export { readBackup, type Archive } from "./backup";
 
 export async function download(url: string) {
-  if (native) return invoke<string>("download", { source: url });
   const r = await fetch(
     import.meta.env.DEV ? url.replace("https://", "/remote/") : url,
     {
@@ -113,8 +33,7 @@ export function external(url: string) {
     )
   )
     return;
-  if (native) void openUrl(url);
-  else window.open(url, "_blank", "noopener,noreferrer");
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 export const geometryUrl =
   "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json";

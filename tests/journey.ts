@@ -29,6 +29,8 @@ export async function testJourney(
       "Undo is off screen",
     );
     await button("元に戻す").click();
+    // The notice closes after the complete restored profile commits.
+    await button("元に戻す").waitFor({ state: "detached" });
   };
   // From mid-list the expanded filters must not disappear above the screen.
   await page.setViewportSize({ width: 320, height: 560 });

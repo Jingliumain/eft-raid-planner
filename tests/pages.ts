@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { response } from "./fixtures";
+import { testHistory } from "./history";
 import { testJourney } from "./journey";
 
 const live = process.env.PAGES_URL;
@@ -104,6 +105,10 @@ try {
   await fit();
   await button("進捗を引き継ぐ").click();
   await page.getByText("オフライン起動の準備完了").waitFor();
+  if (!live) {
+    await button("アプリの更新を確認").click();
+    await page.getByText("最新版を使用中です").waitFor();
+  }
   await fit();
   await nav("次の出撃");
   await button("進捗を登録").click();
@@ -282,16 +287,32 @@ try {
     .waitFor();
   await button("閉じる").click();
   await nav("設定");
+  assert(await button("アプリの更新を確認").isDisabled());
   const pending = page.waitForEvent("download");
   await button("JSONで保存").click();
   const backup = await (await pending).path();
   page.on("dialog", (d) => void d.accept());
   await button("このモードを初期化").click();
+  await page.getByText(/の進捗を初期化しました/).waitFor();
+  await page.locator(".local-history summary").click();
+  const history = page.getByLabel("バックアップを選択");
+  await history.waitFor();
+  assert.equal(await history.inputValue(), "profiles:reset");
+  assert.deepEqual(await download("履歴をJSONで保存"), saved);
+  await fit();
+  await button("復元内容を確認").click();
+  await page.getByText("復元しました").waitFor();
+  assert.deepEqual(await download("JSONで保存"), saved);
+  await button("このモードを初期化").click();
+  await page.getByText(/の進捗を初期化しました/).waitFor();
   await page.locator("input[type=file]").setInputFiles(backup);
   await page.getByText("復元しました").waitFor();
   await page.reload();
   await page.locator(".entry").filter({ hasText: "Shooting Cans" }).waitFor();
-  if (!live) await testJourney(page, nav, download);
+  if (!live) {
+    await testJourney(page, nav, download);
+    await testHistory(page, nav, download);
+  }
   assert.deepEqual(errors, []);
   console.log(
     "PWA OK",

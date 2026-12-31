@@ -325,6 +325,7 @@ test("v1 requires each field before replacement, including across modes", () => 
     { version: 1, profiles: { regular: fresh() } },
   );
   assert.match(msg, /PvE.*削除/);
+  assert.match(msg, /Lv\.1・鍵 0個/);
   assert.match(msg, /完了 1 件/);
   assert.match(msg, /進行中 1 件/);
 });

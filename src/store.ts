@@ -56,6 +56,7 @@ type Store = {
   weapon: string;
   setWeapon: (w: string) => void;
   importProgress: (file: File) => Promise<string>;
+  reset: () => Promise<void>;
   backup: () => void;
   refresh: () => void;
   busy: boolean;
