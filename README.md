@@ -4,7 +4,7 @@
 
 Escape from Tarkov で次のレイドを決めるための日本語 Web アプリです。進行中のタスクをマップ別にまとめ、持ち込む物と現地の目標を表示します。個人制作の非公式ツールです。
 
-**Web版・PWA v0.4.0**　[前回のUI刷新の比較と改善内容](docs/ui-review.md)
+**Web版・PWA v0.4.1**　[前回のUI刷新の比較と改善内容](docs/ui-review.md)
 
 Web版と、同じWeb版をアプリとして使える PWA に一本化しました。新しいインストーラーの配布は終了しました。すでに Web版を使っている場合は、進捗の移行や再インストールは不要です。
 
@@ -103,10 +103,24 @@ PCは左側のメニュー、スマホは画面下のメニューで移動しま
 
 「マップ」を開くと、幅に余裕がある画面では進行中のタスク一覧が左から開きます。小さな画面や閉じた後は、地図左上の「進行中」を押します。出撃対象にチェックしたタスクが一覧の上に並び、番号から対応する地点を拡大できます。地図の全画面表示でも使えます。
 
+## End of the Line の解放を進める
+
+「タスク」→「すべて」で「**新マップ解放**」を検索すると、Jaegerの The Guiding Hand のうち直接出撃を解放するまでの7件を確認できます。トレーダーをJaegerに絞って「解放タスクを表示」からも開けます。「**EOTL**」は解放後の3件を含む全10件です。通常PvP・シーズンPvP・PvE共通の先行登録です。
+
+| 段階 | 進め方 |
+| --- | --- |
+| [Failed Retreat](https://tarkovwiki.com/quests/the-guiding-hand-failed-retreat) | Jaeger LL2とTourでの港への連絡を確認。Reserveの移動地点と兵舎2棟を調査。兵舎のピンは建物の目安です。 |
+| [Trails](https://tarkovwiki.com/quests/the-guiding-hand-trails) | Lighthouse・Woods・Customsで遺体のメモを拾って読みます。ピンは近くの移動地点です。移動先に出撃する必要はありません。 |
+| 3つの試練 | [The Mark](https://tarkovwiki.com/quests/the-guiding-hand-the-mark) は指定地点にナイフを各1本設置。[Master of The Dark](https://tarkovwiki.com/quests/the-guiding-hand-master-of-the-dark) は夜間に4マップで各3キル。[Blind Ones](https://tarkov.help/en/quest/the-guiding-hand-blind-ones) は死亡せずにPMCを合計2キル。失敗時の数値はゲームに合わせて手動で戻します。 |
+| [In Beast's Skin](https://tarkovwiki.com/quests/the-guiding-hand-in-beasts-skin) | 3つの試練の完了が自動で反映されます。Jaegerへ報告したら、このタスクも完了にします。 |
+| [Invitation](https://wikiwiki.jp/eft/Jaeger/The%20Guiding%20Hand%20-%20Invitation) | Woodsの2つの入口のどちらかから移動し、施設内でBorisの録音と書類を探します。報告後はTunnel mapを使って直接出撃できます。 |
+| 解放後 | [Price of Scientific Discovery](https://tarkovwiki.com/quests/the-guiding-hand-price-of-scientific-discovery) → [Last Trump Card](https://tarkovwiki.com/quests/the-guiding-hand-last-trump-card) → [Dead Land](https://tarkov.help/en/quest/the-guiding-hand-dead-land) の順です。 |
+
+[日本語WikiのTrails](https://wikiwiki.jp/eft/Jaeger/The%20Guiding%20Hand%20-%20Trails)、[解放の流れ](https://xpjournal.com/tarkov-end-of-the-line/)、[ゲーム内IDと前後関係](https://www.eftarkov.com/task/6afff81825e7cd0e1237ebbb)、[tarkov.devの地点データ](https://json.tarkov.dev/regular/maps)を照合しています。End of the Line内部は背景図と正確な座標が未配信のため、目標文で案内します。
+
 ## データと制約
 
 - Refを解放するには、Skierの「Easy Money - Part 1」でポスターを貼り、報酬を受け取ります。トレーダーをRefにすると解放タスクも上部から開けます。「Ref解放」でも検索できます。シーズンPvPは通常PvPやPvEと依頼の内容・IDが異なります。先行登録の受注順と場所は参考情報です。実際の受注状況に合わせて手動で設定してください。
-- Jaegerの「The Guiding Hand - Failed Retreat」は3モード共通の先行登録です。「タスク」→「すべて」で「Failed Retreat」を検索してください。目標と報酬は[日本語Wiki](https://wikiwiki.jp/eft/Jaeger/The%20Guiding%20Hand%20-%20Failed%20Retreat)、[攻略手順](https://outputlag.com/guides/tarkov-end-of-the-line/)、[タスクID](https://www.eftarkov.com/task/6afff81825e7cd0e1237ebb5)を参照。ReserveのWoods移動地点は[tarkov.devの地図データ](https://json.tarkov.dev/pvp-season/maps)を使用。兵舎のピンは建物の目安で、判定範囲と第1・第2の対応は未確認です。
 - 進捗は通常PvP、PvE、シーズンID別に管理します。ゲームへのログインやログの監視はありません。モードごとに初回と24時間経過後の起動・切り替え時にデータを取得します。Web版でゲーム更新後に最新の配信内容を確認するには、対象モードを選び「設定」→「データ更新」を押します。「データとクレジット」にシーズン名、サブクエスト件数、端末での最終取得日時が表示されます。「タスク」→「シーズン限定」で今季の対象を表示します。「先行登録」は公式告知や攻略情報に基づく暫定データです。目標があるものは出撃プランにも反映し、未確定のものは進捗のみ記録できます。正式データに切り替わるときはタスク状態を引き継ぎます。目標ごとの達成数は再確認してください。キャッシュ済みの内容はオフラインでも参照できます。地図は初回表示時に取得します。階別図は対応マップで表示範囲の詳細画像を assets.tarkov.dev から読み込みます。オフラインでは保存済みのSVGを使用します。
 - 「設定」で全モードのJSONを書き出せます。復元は全モードを置き換えます。確認画面で件数と削除対象を確認してください。復元や取り込みに成功すると、それまでの進捗を1回分だけ端末に退避します。「取り込み前のJSONを保存」で書き出し、「読み込む」で戻せます。TarkovTrackerの一部のバックアップ形式からは、選択モードの認識できた完了・失敗のみ統合できます。
 - タスク報酬、受注条件、必要品、価格、座標はコミュニティデータに依存します。翻訳のない目標やストーリーは英語を含みます。経験値・後続解放・弾薬の対アーマー表示は比較用の推定です。地図に背景データがない場所では概略表示になります。

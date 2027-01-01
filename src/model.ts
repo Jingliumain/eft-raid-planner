@@ -53,7 +53,7 @@ export function fresh(): Profile {
     prestige: 0,
   };
 }
-export type Point = { x: number; y?: number; z: number };
+export type Point = { x: number; y?: number; z: number; landmark?: string };
 export type Spot = Point & { map: string };
 export type Objective = {
   id: string;
@@ -77,6 +77,7 @@ export type Objective = {
   avoid: string[];
   hours: number[];
   need?: string;
+  completeTask?: string;
 };
 export type Task = {
   // null means any location. Older offline catalogs have no location field.
@@ -218,6 +219,7 @@ export function readTaskOrder(value?: string): TaskOrder {
 }
 
 export function taskLocation(t: Task, maps: Area[]): string {
+  if (t.objectives.some((o) => o.completeTask)) return "試練の完了";
   if (t.announced && t.location === undefined) return "場所未確認";
   if (t.location === null) return "任意のマップ";
   if (t.location !== undefined)
@@ -282,7 +284,9 @@ export function orderTasks(
 
 export const uid = (t: Task, o: Objective) => t.id + "/" + o.id;
 export const remaining = (p: Profile, t: Task, o: Objective) =>
-  Math.max(0, o.count - (p.progress[uid(t, o)] || 0));
+  o.completeTask
+    ? Number(p.status[o.completeTask] !== "complete")
+    : Math.max(0, o.count - (p.progress[uid(t, o)] || 0));
 export function validArea(p: Profile, m: Area) {
   return p.level >= m.min && p.level <= m.max;
 }
@@ -307,17 +311,24 @@ export function ancestors(tasks: Task[], p: Profile, ids: string[]) {
   while (todo.length) {
     const id = todo.pop();
     const t = tasks.find((a) => a.id === id);
-    for (const r of t?.req || []) {
+    if (!t) continue;
+    const required = t.req
+      .filter((r) => r.status.length === 1 && r.status[0] === "complete")
+      .map((r) => r.task);
+    // A trial is needed to finish its parent, not to accept it. Include
+    // those goals only when the parent is itself a prerequisite to complete.
+    if (!ids.includes(t.id))
+      for (const o of t.objectives)
+        if (!o.optional && o.completeTask) required.push(o.completeTask);
+    for (const task of required) {
       if (
-        r.status.length === 1 &&
-        r.status[0] === "complete" &&
-        !seen.has(r.task) &&
-        !p.status[r.task] &&
-        tasks.some((a) => a.id === r.task)
+        !seen.has(task) &&
+        !p.status[task] &&
+        tasks.some((a) => a.id === task)
       ) {
-        seen.add(r.task);
-        todo.push(r.task);
-        result.push(r.task);
+        seen.add(task);
+        todo.push(task);
+        result.push(task);
       }
     }
   }

@@ -28,7 +28,7 @@ export async function download(url: string) {
 }
 export function external(url: string) {
   if (
-    !/^https:\/\/(escapefromtarkov\.fandom\.com|tarkov\.dev|github\.com|creativecommons\.org|store\.steampowered\.com\/news\/app\/3932890\/view)\//.test(
+    !/^https:\/\/(escapefromtarkov\.fandom\.com|tarkovwiki\.com\/quests|tarkov\.help\/en\/quest|tarkov\.dev|github\.com|creativecommons\.org|store\.steampowered\.com\/news\/app\/3932890\/view)\//.test(
       url,
     )
   )

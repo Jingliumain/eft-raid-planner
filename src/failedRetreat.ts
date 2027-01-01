@@ -2,11 +2,13 @@ import type { Catalog, Objective, Point, Task } from "./model";
 
 // This Jaeger quest is shared by all three modes. Use its game ID so that
 // published data takes over without changing the player's task status.
-const id = "6afff81825e7cd0e1237ebb5";
+export const failedRetreat = "6afff81825e7cd0e1237ebb5";
 const name = "The Guiding Hand - Failed Retreat";
-const trader = "5c0647fdd443bc2504c2d371";
+export const jaeger = "5c0647fdd443bc2504c2d371";
 
 export function withFailedRetreat(c: Catalog): Catalog {
+  const id = failedRetreat,
+    trader = jaeger;
   const map = c.maps.find((m) => m.slug === "reserve")?.id;
   if (
     !map ||
@@ -47,7 +49,7 @@ export function withFailedRetreat(c: Catalog): Catalog {
     story: false,
     announced: true,
     xp: 28000,
-    wiki: "",
+    wiki: "https://tarkovwiki.com/quests/the-guiding-hand-failed-retreat",
     kappa: false,
     min: 0,
     faction: "Any",

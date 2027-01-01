@@ -24,7 +24,7 @@ import {
 import { profileStore, SaveConflict } from "./storage";
 import { saveQueue, trackerProfile, exportFile, preview } from "./backup";
 import { useWebApp, WebSettings, WebStatus } from "./web";
-import { withFailedRetreat } from "./failedRetreat";
+import { withGuidingHand } from "./guidingHand";
 import { seasonProgress, withSeasonTasks } from "./season";
 import { withKeyRules } from "./keyRules";
 import {
@@ -236,7 +236,7 @@ function App() {
     () =>
       rawCatalog &&
       withKeyRules(
-        withFailedRetreat(
+        withGuidingHand(
           mode === "pvp-season" ? withSeasonTasks(rawCatalog) : rawCatalog,
         ),
       ),

@@ -296,7 +296,8 @@ export function withSeasonTasks(c: Catalog): Catalog {
 }
 
 export function seasonProgress(c: Catalog | undefined, profile: Profile) {
-  if (c?.season !== untarSeason) return profile;
+  // Shared pre-release quests can also get a replacement ID in any mode.
+  if (!c) return profile;
   let p = profile;
   for (const { id, previousId, objectives } of c.tasks) {
     if (!previousId || previousId === id) continue;

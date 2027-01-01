@@ -49,6 +49,24 @@ try {
     assert.equal(await page.locator(".taskrow").count(), 1);
     await row.getByText("要確認").waitFor();
     await page.getByRole("button", { name: /^すべて \d+$/ }).click();
+  } else {
+    await search.fill("EOTL");
+    const series = page.locator(".catalog-row");
+    assert.equal(await series.count(), 10);
+    await button("解放タスクを表示").click();
+    assert.equal(await series.count(), 7);
+    const trails = series.filter({ hasText: "Trails" });
+    await trails.locator(".taskname").click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("進捗", { exact: true }).selectOption("active");
+    const maps = dialog.getByLabel("このタスクの出撃先").locator("option");
+    assert.deepEqual((await maps.allTextContents()).sort(), [
+      "Customs",
+      "Lighthouse",
+      "Woods",
+    ]);
+    await dialog.getByLabel("進捗", { exact: true }).selectOption("");
+    await dialog.getByLabel("閉じる").click();
   }
   for (const q of ["Shooting Cans", "Debut", "Saving the Mole"]) {
     await search.fill(q);

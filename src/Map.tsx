@@ -619,17 +619,15 @@ export function MapView({
       )
         return;
       const level = locateFloor(levels, p);
-      const note = levels.length
-        ? level
-          ? level.label + "（推定）"
-          : "階不明"
-        : "";
+      const note =
+        p.landmark ??
+        (levels.length ? (level ? level.label + "（推定）" : "階不明") : "");
       const goal = number ? data[number - 1] : undefined;
       const content = (interactive = false) =>
         pinText(
           title,
           detail,
-          goal ? p.y : undefined,
+          goal && !p.landmark ? p.y : undefined,
           [note, number && pickupNotes.get(number)].filter(Boolean).join(" · "),
           interactive && goal
             ? {
@@ -1007,7 +1005,10 @@ export function MapView({
       if (box.top < 0 || box.bottom > innerHeight)
         map.getContainer().scrollIntoView({ block: "center" });
     }
-    map.setView(xy(p), Math.max(3, map.getZoom()), { animate: false });
+    // Transit / exit reference pins need enough context to see the approach.
+    map.setView(xy(p), Math.max(p.landmark ? 1 : 3, map.getZoom()), {
+      animate: false,
+    });
     setFloor(id);
     filterPins.current(id, number);
   }

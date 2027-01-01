@@ -40,6 +40,8 @@ import { ref as refId, unlocksRef } from "./ref";
 import { winterNews } from "./season";
 import { useStore, noFilters, type TaskFilters, type Plan } from "./store";
 import { bulkSize, num, SearchBox, toolbarSize } from "./ui";
+import { guidingStage, guidingKeywords } from "./guidingHand";
+import { jaeger } from "./failedRetreat";
 import { matchesQuery } from "./search";
 
 const statusOptions = Object.keys(labels) as (keyof typeof labels)[];
@@ -162,6 +164,15 @@ export function TaskRow({
     location ||
     maps.slice(0, 3).join(" / ") + (maps.length > 3 ? " …" : "") ||
     taskLocation(t, c.maps);
+  const stage = guidingStage(t);
+  const loyalty =
+    !t.min &&
+    t.traderReq.find(
+      (r) =>
+        r.trader === t.trader &&
+        r.requirementType === "level" &&
+        r.compareMethod === ">=",
+    );
   const goals = t.objectives.filter((o) => !o.optional);
   const done = goals.filter((o) => !remaining(p, t, o)).length;
   const next = goals.find((o) => remaining(p, t, o));
@@ -180,7 +191,11 @@ export function TaskRow({
         <span className="task-title">
           <b>{t.name}</b>
           {unlocksRef(t) && <small className="tag">Ref解放</small>}
-          {t.announced && <small className="tag">先行登録</small>}
+          {(stage || t.announced) && (
+            <small className="tag">
+              {[stage, t.announced && "先行登録"].filter(Boolean).join(" · ")}
+            </small>
+          )}
           {t.kappa && <small className="tag">Kappa</small>}
           {state === "check" && reasons.includes(dialogueReason) && (
             <small className="tag">会話を確認</small>
@@ -188,7 +203,9 @@ export function TaskRow({
         </span>
         <span className="task-meta">
           {trader}
-          <small>Lv.{t.min || "—"}</small>
+          <small>
+            {loyalty ? "LL" + loyalty.value : "Lv." + (t.min || "—")}
+          </small>
         </span>
         <span
           className={"place" + (location ? " task-location" : "")}
@@ -295,6 +312,10 @@ export function Tasks({
   const [checked, pick] = useState<string[]>([]);
   const [limit, more] = useState(60);
   const unlock = c.tasks.find(unlocksRef);
+  const unlockTasks = useMemo(
+    () => c.tasks.filter((t) => guidingStage(t) === "新マップ解放"),
+    [c],
+  );
   const matches = useMemo(
     () =>
       c.tasks.filter(
@@ -305,6 +326,7 @@ export function Tasks({
               t.name,
               t.en,
               c.traders[t.trader],
+              guidingKeywords(t),
               t === unlock ? "Ref解放 Ref開放 レフ解放" : "",
               t.seasonal ? "シーズン" : "",
               t.id.startsWith("untar-") ? "UNTAR Control" : "",
@@ -575,6 +597,27 @@ export function Tasks({
           </button>
         )}
       </div>
+      {!!unlockTasks.length &&
+        ((trader === jaeger && !q.trim()) ||
+          (matches.length > 0 && matches.every(guidingStage))) && (
+          <div className="hidden-matches row wrap">
+            <span>
+              <b>End of the Line</b>　解放タスク{" "}
+              {unlockTasks.filter((t) => p.status[t.id] === "complete").length}{" "}
+              / {unlockTasks.length} 完了
+            </span>
+            {filtered.length === unlockTasks.length &&
+            filtered.every((t) => unlockTasks.includes(t)) ? (
+              <span>Invitation 報告後は Tunnel map で直接出撃</span>
+            ) : (
+              <button
+                onClick={() => update({ ...noFilters, q: "新マップ解放" })}
+              >
+                解放タスクを表示 <ChevronRight size={15} />
+              </button>
+            )}
+          </div>
+        )}
       {trader === refId && unlock && (
         <div className="hidden-matches row wrap">
           <span>Ref解放　Skierに完了報告して報酬を受け取ります。</span>
@@ -827,6 +870,9 @@ export function Detail({ task: t }: { task: Task }) {
   const [reveal, show] = useState(false);
   const { state, reasons } = gate(t, p, c);
   const links = c.tasks.filter((x) => x.req.some((r) => r.task === t.id));
+  const trialGroup = c.tasks.find((x) =>
+    x.objectives.some((o) => o.completeTask === t.id),
+  );
   const cur = visibleGoals(t, p);
   const pre = ancestors(c.tasks, p, [t.id]);
   return (
@@ -903,16 +949,22 @@ export function Detail({ task: t }: { task: Task }) {
             <WinterInfo />
           )}
           <div className="winter-info">
-            <b>攻略情報をもとに先行登録</b>
+            <b>
+              {guidingStage(t)
+                ? "End of the Line · " + guidingStage(t)
+                : "攻略情報をもとに先行登録"}
+            </b>
             <p>{t.note}</p>
             <small>
               {!t.objectives.length
                 ? "目標未確定のため手動記録のみです。"
-                : t.objectives.every((o) => o.type.startsWith("give"))
-                  ? "納品数を下の目標で記録できます。"
-                  : t.objectives.some((o) => o.points.length)
-                    ? "進行中にすると出撃プランとマップに反映されます。ピンは参考位置です。"
-                    : "進行中にすると出撃プランに反映されます。地点ピンはありません。"}
+                : t.objectives.every((o) => o.completeTask)
+                  ? "各試練を開いて完了にすると、下の進捗に反映されます。"
+                  : t.objectives.every((o) => o.type.startsWith("give"))
+                    ? "納品数を下の目標で記録できます。"
+                    : t.objectives.some((o) => o.points.length)
+                      ? "進行中にすると出撃プランとマップに反映されます。ピンは参考位置です。"
+                      : "進行中にすると出撃プランに反映されます。地点ピンはありません。"}
             </small>
           </div>
         </>
@@ -925,6 +977,22 @@ export function Detail({ task: t }: { task: Task }) {
         .map((o) => {
           const id = uid(t, o),
             n = p.progress[id] || 0;
+          const trial =
+            o.completeTask && c.tasks.find((a) => a.id === o.completeTask);
+          if (trial) {
+            const status = gate(trial, p, c).state;
+            return (
+              <div className="goal detail-goal" key={id}>
+                <div className="row">
+                  <span className={"pill " + status}>{labels[status]}</span>
+                  <button className="link" onClick={() => openTask(trial.id)}>
+                    {o.text}
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+            );
+          }
           function update(value: number) {
             set({
               progress: {
@@ -1026,6 +1094,11 @@ export function Detail({ task: t }: { task: Task }) {
                 ← {c.tasks.find((a) => a.id === r.task)?.name || "不明"}
               </button>
             ))}
+            {trialGroup && (
+              <button onClick={() => openTask(trialGroup.id)}>
+                試練の進捗を見る
+              </button>
+            )}
             {links.map((a) => (
               <button key={a.id} onClick={() => openTask(a.id)}>
                 {a.name} →
