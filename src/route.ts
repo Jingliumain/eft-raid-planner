@@ -1,3 +1,4 @@
+import { usesBunkerPlan } from "./bunker";
 import { floors, locateFloor } from "./floors";
 import type { Point, Area, Entry } from "./model";
 
@@ -27,6 +28,7 @@ export function routePins(
   levels = floors(area.geometry, area.slug),
 ) {
   const points: Pin[] = [];
+  if (usesBunkerPlan(area)) return points;
   entries.forEach(({ task, goals }, index) =>
     goals.forEach((o) => {
       for (const p of o.points.filter((p) => p.map === area.id)) {

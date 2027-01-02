@@ -1,6 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import {
+  bunkerSize,
+  bunkerImage,
+  bunkerSource,
+  bunkerFloors,
+  bunkerExit,
+  bunkerLocks,
+  usesBunkerPlan,
+} from "./bunker";
+import { tileGrid, validTilePath } from "./tiles";
 import { floorImage, FloorMaps } from "./FloorMaps";
 import {
   floors,
@@ -305,9 +315,12 @@ export function MapView({
     return () => window.removeEventListener("resize", resize);
   }, []);
   const g = area.geometry;
+  const bunker = usesBunkerPlan(area);
+  const grid = useMemo(() => (g?.svgPath ? undefined : tileGrid(g)), [g]);
   const levels = useMemo(() => floors(g, area.slug), [g, area.slug]);
   const chosen = levels.find((f) => f.id === floor);
   const background = chosen?.svg;
+  const tileFloor = grid && chosen?.layer?.tilePath;
   const showFloors = !compact && levels.length > 0;
   const data = useMemo(
     () => routePins(entries, area, levels),
@@ -324,11 +337,16 @@ export function MapView({
   }, [area.id]);
   const mapRef = useRef<L.Map | null>(null);
   const { xy, bounds } = useMemo(() => {
-    const theta = ((g?.coordinateRotation || 0) * Math.PI) / 180;
+    const theta = ((bunker ? 0 : g?.coordinateRotation || 0) * Math.PI) / 180;
     const xy = ({ x, z }: Point): L.LatLngTuple => [
       x * Math.sin(theta) + z * Math.cos(theta),
       x * Math.cos(theta) - z * Math.sin(theta),
     ];
+    if (bunker)
+      return {
+        xy,
+        bounds: L.latLngBounds([-bunkerSize.height, 0], [0, bunkerSize.width]),
+      };
     const bounds = L.latLngBounds(
       (
         g?.bounds || [
@@ -338,12 +356,22 @@ export function MapView({
       ).map(([x, z]) => xy({ x, z })),
     );
     return { xy, bounds };
-  }, [g]);
+  }, [g, bunker]);
   const exitPins = useRef(new Map<Exit, L.Marker>());
   const season = c.season === untarSeason;
   const allExits = useMemo(() => {
     const list: Exit[] = [];
     for (const e of exitDetails(area, c)) {
+      if (bunker) {
+        const mark = bunkerExit(e.name);
+        if (mark)
+          list.push({
+            ...e,
+            position: mark.position,
+            info: [mark.info, e.info].filter(Boolean).join(" · "),
+          });
+        continue;
+      }
       const p = e.position;
       if (
         !Number.isFinite(p.x) ||
@@ -369,7 +397,7 @@ export function MapView({
         Number(a.faction === "scav") - Number(b.faction === "scav") ||
         a.name.localeCompare(b.name, "en"),
     );
-  }, [area, c, g, bounds, xy, levels]);
+  }, [area, c, g, bounds, xy, levels, bunker]);
   const hasScav = allExits.some(
     (e) => e.faction === "scav" || e.faction === "shared",
   );
@@ -385,10 +413,10 @@ export function MapView({
       ),
     [allExits, pmc, scav],
   );
-  function fitView(map: L.Map) {
+  function fitView(map: L.Map, region = bounds) {
     const narrow = map.getSize().x <= 610;
     map.fitBounds(
-      bounds,
+      region,
       compact
         ? {
             paddingTopLeft: [16, 16],
@@ -398,8 +426,14 @@ export function MapView({
         : {
             paddingTopLeft: [narrow ? 26 : 18, 50],
             paddingBottomRight: [
-              showFloors && !narrow ? 64 : narrow ? 26 : 18,
-              showFloors && narrow ? 92 : 38,
+              bunker && !narrow
+                ? 110
+                : showFloors && !narrow
+                  ? 64
+                  : narrow
+                    ? 26
+                    : 18,
+              (showFloors || bunker) && narrow ? 92 : 38,
             ],
             animate: false,
           },
@@ -407,8 +441,19 @@ export function MapView({
   }
   useEffect(() => {
     if (!ref.current) return;
+    const crs = grid
+      ? {
+          ...L.CRS.Simple,
+          transformation: new L.Transformation(
+            grid.sx,
+            grid.tx,
+            -grid.sy,
+            grid.ty,
+          ),
+        }
+      : L.CRS.Simple;
     const map = L.map(ref.current, {
-      crs: L.CRS.Simple,
+      crs,
       minZoom: -5,
       maxZoom: 6,
       zoomSnap: 0.05,
@@ -482,24 +527,68 @@ export function MapView({
       map.remove();
       mapRef.current = null;
     };
-    // Only navigating to another map should reset the viewport.
-  }, [area.id, compact]);
+    // Keep the viewport through floor/selection changes. The tile grid
+    // can arrive later if the player refreshes an older catalog.
+  }, [area.id, compact, grid]);
   useEffect(() => {
     const map = mapRef.current!;
+    if (grid) {
+      // Each Lab floor is a separate plan. Stacking the images would
+      // show rooms on another floor through the transparent parts.
+      const tiles = L.tileLayer(
+        validTilePath(tileFloor) ? tileFloor : grid.tilePath,
+        {
+          tileSize: grid.size,
+          minZoom: -5,
+          minNativeZoom: 2,
+          maxNativeZoom: 6,
+          noWrap: true,
+          bounds,
+          keepBuffer: 1,
+        },
+      );
+      let failed = false;
+      setMsg("地図を取得中…");
+      tiles.on("loading", () => {
+        failed = false;
+      });
+      tiles.on("tileerror", () => {
+        failed = true;
+      });
+      tiles.on("load", () =>
+        setMsg(
+          failed
+            ? "地図の一部を取得できません · 通信状態を確認してください"
+            : "",
+        ),
+      );
+      tiles.addTo(map);
+      const retry = () => tiles.redraw();
+      window.addEventListener("online", retry);
+      return () => {
+        window.removeEventListener("online", retry);
+        tiles.off("loading tileerror load");
+        tiles.remove();
+      };
+    }
     const images = L.layerGroup().addTo(map);
     let alive = true,
       blob = "";
-    setMsg(g?.svgPath ? "地図を取得中…" : "背景未対応 · 位置の概略のみ");
-    if (g?.svgPath)
+    setMsg(
+      g?.svgPath || bunker ? "地図を取得中…" : "背景未対応 · 位置の概略のみ",
+    );
+    if (g?.svgPath || bunker)
       void (async () => {
         try {
-          const url = await floorImage(g.svgPath!, levels, background);
+          const url = bunker
+            ? import.meta.env.BASE_URL + bunkerImage
+            : await floorImage(g!.svgPath!, levels, background);
           if (!alive) {
-            URL.revokeObjectURL(url);
+            if (!bunker) URL.revokeObjectURL(url);
             return;
           }
-          blob = url;
-          L.imageOverlay(blob, bounds)
+          if (!bunker) blob = url;
+          L.imageOverlay(url, bounds)
             .on("load", () => {
               if (alive) setMsg("");
             })
@@ -516,7 +605,17 @@ export function MapView({
       images.remove();
       if (blob) URL.revokeObjectURL(blob);
     };
-  }, [area.id, compact, g, bounds, levels, background]);
+  }, [
+    area.id,
+    compact,
+    g,
+    bounds,
+    levels,
+    background,
+    grid,
+    tileFloor,
+    bunker,
+  ]);
   const comparing = showFloors && compare && !briefing;
   useEffect(() => {
     if (!comparing) return;
@@ -594,11 +693,12 @@ export function MapView({
           10,
           compact ? 12 : width <= 390 ? 96 : 80,
         ),
-        autoPanPaddingBottomRight: !showFloors
-          ? L.point(10, 24)
-          : width <= 610
-            ? L.point(10, 88)
-            : L.point(72, 24),
+        autoPanPaddingBottomRight:
+          !showFloors && !bunker
+            ? L.point(10, 24)
+            : width <= 610
+              ? L.point(10, 88)
+              : L.point(bunker ? 112 : 72, 24),
       };
     }
     const diameter = (size: number) => Math.round((size * scale) / 2) * 2;
@@ -646,7 +746,7 @@ export function MapView({
       if (exit) {
         const label = document.createElement("span");
         label.className = "exit-name" + (exit.recent ? " recent" : "");
-        label.textContent = title;
+        label.textContent = grid && level ? level.label + " · " + title : title;
         body.append(label);
       }
       const icon = L.divIcon({
@@ -694,6 +794,8 @@ export function MapView({
       marker.on("popupopen", () => {
         marker.closeTooltip();
         if (!compact && !selected && level) setFloor(level.id);
+        if (!compact && bunker && exit)
+          setFloor(bunkerExit(exit.name)?.floor ?? "");
       });
       marker.on("tooltipopen", () => {
         if (marker.isPopupOpen()) marker.closeTooltip();
@@ -718,7 +820,7 @@ export function MapView({
         );
       }
     if (doors)
-      for (const e of area.locks)
+      for (const e of bunker ? bunkerLocks(area) : area.locks)
         dot(
           e.position,
           "#f0f3f4",
@@ -977,6 +1079,8 @@ export function MapView({
     };
   }, [
     area,
+    bunker,
+    grid,
     pointsKey,
     groupNearby,
     openTask,
@@ -1083,7 +1187,7 @@ export function MapView({
                   : []),
                 [names && exits, setNames, "脱出地点名", !exits],
                 [doors, setDoors, "鍵の場所"],
-                [route, setRoute, "巡回順"],
+                [route, setRoute, "巡回順", bunker],
               ] as const
             ).map(([on, set, title, disabled, style]) => (
               <button
@@ -1309,6 +1413,7 @@ export function MapView({
             aria-label="全体表示"
             className="fit"
             onClick={() => {
+              if (bunker) setFloor("");
               reset.current();
             }}
           >
@@ -1344,6 +1449,44 @@ export function MapView({
               階別図
             </button>
           )}
+          {!compact && bunker && (
+            <div
+              className="floor-rail bunker-rail"
+              role="group"
+              aria-label="フロアを拡大"
+            >
+              <button
+                aria-pressed={!floor}
+                onClick={() => {
+                  setFloor("");
+                  reset.current();
+                }}
+              >
+                全階
+              </button>
+              {bunkerFloors.map(
+                ({ label, box: [left, top, right, bottom] }, n) => (
+                  <button
+                    key={n}
+                    aria-label={n + "F " + label}
+                    aria-pressed={floor === String(n)}
+                    title={label}
+                    onClick={() => {
+                      const map = mapRef.current!;
+                      map.closePopup();
+                      setFloor(String(n));
+                      fitView(
+                        map,
+                        L.latLngBounds([-bottom, left], [-top, right]),
+                      );
+                    }}
+                  >
+                    {n}F<span>{label}</span>
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           {showFloors && (
             <div className="floor-rail" role="group" aria-label="表示階">
               <button aria-pressed={!floor} onClick={() => setFloor("")}>
@@ -1366,20 +1509,36 @@ export function MapView({
               })}
             </div>
           )}
-          {(msg || (chosen?.layer && !background)) && (
+          {(msg || (chosen?.layer && !background && !tileFloor)) && (
             <span role="status" className="mapmsg">
               {msg || chosen?.label + "の主地図は地上図です"}
             </span>
           )}
-          <small className="credit">
-            ©{" "}
-            {g?.svgPath
-              ? (g.author ? g.author + " · " : "") + "CC BY-NC-SA 4.0 · "
-              : ""}
-            tarkov.dev
-          </small>
+          {bunker ? (
+            <small className="credit">
+              <a href={bunkerSource} target="_blank" rel="noopener noreferrer">
+                © RE3MR · v.02
+              </a>
+              {" · "}
+              <a
+                href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                CC BY-NC-SA 4.0
+              </a>
+            </small>
+          ) : (
+            <small className="credit">
+              ©{" "}
+              {g?.svgPath
+                ? (g.author ? g.author + " · " : "") + "CC BY-NC-SA 4.0 · "
+                : ""}
+              tarkov.dev
+            </small>
+          )}
         </div>
-        {comparing && frame && g?.svgPath && (
+        {comparing && frame && g && (g.svgPath || grid) && (
           <FloorMaps
             key={area.id}
             geometry={g}
@@ -1450,6 +1609,12 @@ export function MapView({
             </details>
           )}
           <p className="hint">
+            {bunker && (
+              <>
+                階ボタンで対応する区画を拡大します。脱出・鍵のピンは図中の目印です。地図に印刷された記号は非表示にできません。
+                <br />
+              </>
+            )}
             {showFloors && (
               <>
                 「階別図」で中央の枠内を比較できます。緑の点は目標のある階です。階不明のピンは主地図の全階に残ります。

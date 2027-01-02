@@ -1,3 +1,4 @@
+import { bunkerSource } from "./bunker";
 import {
   dialogueReason,
   type Area,
@@ -28,6 +29,7 @@ export async function download(url: string) {
 }
 export function external(url: string) {
   if (
+    url !== bunkerSource &&
     !/^https:\/\/(escapefromtarkov\.fandom\.com|tarkovwiki\.com\/quests|tarkov\.help\/en\/quest|tarkov\.dev|github\.com|creativecommons\.org|store\.steampowered\.com\/news\/app\/3932890\/view)\//.test(
       url,
     )
@@ -136,6 +138,7 @@ export function normalize(
             (
               {
                 "night-factory": "factory",
+                "the-lab-dark": "the-lab",
                 "ground-zero-21": "ground-zero",
               } as Record<string, string>
             )[s] || x.normalizedName === s,
@@ -481,6 +484,10 @@ export function readCatalog(
   try {
     const c: Catalog = JSON.parse(raw);
     if (!validCatalog(c, mode)) return;
+    // Earlier builds did not store geometry for the alternate Lab.
+    const dark = c.maps.find((m) => m.slug === "the-lab-dark");
+    if (dark && !dark.geometry)
+      dark.geometry = c.maps.find((m) => m.slug === "the-lab")?.geometry;
     // Existing offline catalogs already contain the English title.
     for (const t of c.tasks) t.name = taskTitle(t.name, t.en);
     return c;

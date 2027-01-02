@@ -1,9 +1,11 @@
+import { tileGrid, validTilePath } from "./tiles";
 import type { Geometry, Point } from "./model";
 
 type Layer = NonNullable<Geometry["layers"]>[number];
 export type Floor = { id: string; label: string; svg?: string; layer?: Layer };
 const below: Record<string, string> = {
   Underground: "地下",
+  Technical: "地下",
   Garage: "車庫",
   Bunkers: "地下壕",
   Tunnels: "地下道",
@@ -12,15 +14,19 @@ const below: Record<string, string> = {
 // The same height can mean different floors in two buildings on the same map.
 // Work in game coordinates before applying the map's display rotation.
 export function floors(g?: Geometry, mapSlug?: string): Floor[] {
-  if (!g?.svgPath) return [];
+  if (!g || (!g.svgPath && !tileGrid(g))) return [];
   const upper: Floor[] = [],
     lower: Floor[] = [];
   for (const layer of g.layers ?? []) {
     if (typeof layer.name !== "string") continue;
-    const n = layer.name.match(/^(\d+)(?:(?:nd|rd|th) Floor|F)$/i)?.[1];
+    const n =
+      layer.name === "Second Level"
+        ? "2"
+        : layer.name.match(/^(\d+)(?:(?:nd|rd|th) Floor|F)$/i)?.[1];
     const basement = Object.hasOwn(below, layer.name);
     if (
       !layer.svgLayer &&
+      !(basement && validTilePath(layer.tilePath)) &&
       !(n && Array.isArray(layer.extents) && layer.extents.length)
     )
       continue;

@@ -472,6 +472,32 @@ try {
     await page.evaluate(() => document.body.scrollWidth <= window.innerWidth),
     true,
   );
+  if (!offline) {
+    await page.setViewportSize({ width: 1330, height: 880 });
+    await nav("マップ");
+    const destination = page.getByLabel("出撃先", { exact: true });
+    await destination.selectOption("5b0fc42d86f7744a585f9105");
+    const loaded = (layer: string) =>
+      page
+        .locator(`.mapcanvas .leaflet-tile-loaded[src*="/labs_v4/${layer}/"]`)
+        .first()
+        .waitFor();
+    await loaded("1st");
+    await button("地下").click();
+    await loaded("technical");
+    await button("2F").click();
+    await loaded("2nd");
+    await destination.selectOption("6abfb97d7cf98258c40ebf11");
+    await page.locator(".bunker-rail button").nth(7).click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLImageElement>(
+          ".mapcanvas .leaflet-image-layer",
+        )?.naturalWidth === 9000,
+    );
+    assert.equal(await page.locator(".bunker-rail button").count(), 8);
+    assert.equal(await page.locator(".mapmsg").count(), 0);
+  }
   assert.deepEqual(errors, []);
   console.log("Smoke OK");
 } catch (e) {

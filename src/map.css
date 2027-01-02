@@ -1264,3 +1264,26 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
+
+.bunker-rail button {
+  justify-content: flex-start;
+  padding-inline: 8px;
+  gap: 6px;
+}
+.bunker-rail button span {
+  font-size: 12px;
+}
+.credit a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+@container map-surface (max-width:610px) {
+  .bunker-rail button {
+    justify-content: center;
+    min-width: clamp(31px, 10cqw, 46px);
+    padding-inline: 3px;
+  }
+  .bunker-rail button span {
+    display: none;
+  }
+}

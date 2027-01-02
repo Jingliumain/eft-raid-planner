@@ -121,7 +121,7 @@ export function FloorMaps({
   marks,
 }: {
   geometry: Geometry;
-  path: string;
+  path?: string;
   levels: Floor[];
   selected: string;
   choose: (level: string) => void;
@@ -135,7 +135,7 @@ export function FloorMaps({
   const [images, setImages] = useState<Map<string, string>>();
   const [error, setError] = useState(false);
   useEffect(() => {
-    if (!needsSvg) return;
+    if (!needsSvg || !path) return;
     let alive = true;
     const urls = new Map<string, string>();
     setImages(undefined);
@@ -167,8 +167,8 @@ export function FloorMaps({
       <strong>
         階別図 <small>中央の枠内</small>
       </strong>
-      {error && !tiles ? (
-        <p>階別図を取得できません</p>
+      {(error || !path) && !tiles ? (
+        <p>階別図を取得できません。通信状態を確認してください。</p>
       ) : (
         levels.map((f) => {
           const local = visible.filter((m) => m.level === f.id);
@@ -176,7 +176,9 @@ export function FloorMaps({
           const img = images?.get(f.svg || "");
           const layer = tiles?.get(f.id);
           const parts =
-            layer && f.layer ? [...tiles!.get("ground")!, ...layer] : layer;
+            path && layer && f.layer
+              ? [...tiles!.get("ground")!, ...layer]
+              : layer;
           return (
             <button
               key={f.id}

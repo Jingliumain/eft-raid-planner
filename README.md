@@ -4,7 +4,7 @@
 
 Escape from Tarkov で次のレイドを決めるための日本語 Web アプリです。進行中のタスクをマップ別にまとめ、持ち込む物と現地の目標を表示します。個人制作の非公式ツールです。
 
-**Web版・PWA v0.4.1**　[前回のUI刷新の比較と改善内容](docs/ui-review.md)
+**Web版・PWA v0.4.2**　[前回のUI刷新の比較と改善内容](docs/ui-review.md)
 
 Web版と、同じWeb版をアプリとして使える PWA に一本化しました。新しいインストーラーの配布は終了しました。すでに Web版を使っている場合は、進捗の移行や再インストールは不要です。
 
@@ -17,7 +17,7 @@ Web版と、同じWeb版をアプリとして使える PWA に一本化しまし
 リンクを開くだけで、登録やインストールなしで利用できます。初回のデータ取得にはインターネット接続が必要です。
 
 - **アプリとして使う**　Chrome・Edge のメニューや、対応時に表示される「アプリをインストール」から追加できます。iPhone・iPad では Safari の共有メニューから「ホーム画面に追加」を選びます。
-- **オフラインで使う**　「設定」に「オフライン起動の準備完了」と表示されたことを確認し、使用するモードと地図を接続中に一度開きます。地図・タスクデータの初回取得には接続が必要です。
+- **オフラインで使う**　「設定」に「オフライン起動の準備完了」と表示されたことを確認し、使用するモードと地図を接続中に一度開きます。初回取得と、The Lab などの画像タイル式の地図には通信が必要です。
 - **アプリの更新**　「設定」→「アプリの更新を確認」を押し、新版を取得したら、このアプリのタブとウィンドウをすべて閉じて開き直します。「データ更新」はゲームの配信データを取得する操作です。
 - **進捗を守る**　Web版はブラウザ内の IndexedDB に保存します。サイトデータの削除やプライベートブラウズの終了で消えることがあるため、定期的に「設定」→「JSONで保存」を使ってください。ほかの端末やブラウザ、旧Windows版との自動同期はありません。
 
@@ -83,6 +83,8 @@ PCは左側のメニュー、スマホは画面下のメニューで移動しま
 
 陣営別の切り替えはSCAV・共通の脱出候補が配信されているマップで使えます。アイコンが重なるときは実際の位置とアイコンを実線で結びます。
 
+**The Lab** は「全階」で1Fの背景に全階のピンを表示します。「2F」「1F」「地下」で背景とピンを一緒に切り替えられます。The Lab と The Labyrinth の背景は通信中に読み込みます。
+
 対応ブラウザでは地図右上の全画面ボタンも使えます。「巡回順」の点線は直線距離による参考順です。危険地帯や通行可否、実際の脱出条件は判定しません。
 
 ### 4. 帰還後に記録する
@@ -116,12 +118,14 @@ PCは左側のメニュー、スマホは画面下のメニューで移動しま
 | [Invitation](https://wikiwiki.jp/eft/Jaeger/The%20Guiding%20Hand%20-%20Invitation) | Woodsの2つの入口のどちらかから移動し、施設内でBorisの録音と書類を探します。報告後はTunnel mapを使って直接出撃できます。 |
 | 解放後 | [Price of Scientific Discovery](https://tarkovwiki.com/quests/the-guiding-hand-price-of-scientific-discovery) → [Last Trump Card](https://tarkovwiki.com/quests/the-guiding-hand-last-trump-card) → [Dead Land](https://tarkov.help/en/quest/the-guiding-hand-dead-land) の順です。 |
 
-[日本語WikiのTrails](https://wikiwiki.jp/eft/Jaeger/The%20Guiding%20Hand%20-%20Trails)、[解放の流れ](https://xpjournal.com/tarkov-end-of-the-line/)、[ゲーム内IDと前後関係](https://www.eftarkov.com/task/6afff81825e7cd0e1237ebbb)、[tarkov.devの地点データ](https://json.tarkov.dev/regular/maps)を照合しています。End of the Line内部は背景図と正確な座標が未配信のため、目標文で案内します。
+[日本語WikiのTrails](https://wikiwiki.jp/eft/Jaeger/The%20Guiding%20Hand%20-%20Trails)、[解放の流れ](https://xpjournal.com/tarkov-end-of-the-line/)、[ゲーム内IDと前後関係](https://www.eftarkov.com/task/6afff81825e7cd0e1237ebbb)、[tarkov.devの地点データ](https://json.tarkov.dev/regular/maps)を照合しています。
+
+**End of the Line の地図** は「全階」で全体を表示し、0F（駅）〜6F（地上出口）のボタンで各区画を拡大します。脱出地点と鍵のピンは図面の記号に合わせてあります。画像内の記号は表示切り替えの対象外です。各階が横に並ぶ案内図のため、内部のタスク目標は一覧の説明で確認してください。PWAのオフライン起動の準備が済むと地図も保存されます。
 
 ## データと制約
 
 - Refを解放するには、Skierの「Easy Money - Part 1」でポスターを貼り、報酬を受け取ります。トレーダーをRefにすると解放タスクも上部から開けます。「Ref解放」でも検索できます。シーズンPvPは通常PvPやPvEと依頼の内容・IDが異なります。先行登録の受注順と場所は参考情報です。実際の受注状況に合わせて手動で設定してください。
-- 進捗は通常PvP、PvE、シーズンID別に管理します。ゲームへのログインやログの監視はありません。モードごとに初回と24時間経過後の起動・切り替え時にデータを取得します。Web版でゲーム更新後に最新の配信内容を確認するには、対象モードを選び「設定」→「データ更新」を押します。「データとクレジット」にシーズン名、サブクエスト件数、端末での最終取得日時が表示されます。「タスク」→「シーズン限定」で今季の対象を表示します。「先行登録」は公式告知や攻略情報に基づく暫定データです。目標があるものは出撃プランにも反映し、未確定のものは進捗のみ記録できます。正式データに切り替わるときはタスク状態を引き継ぎます。目標ごとの達成数は再確認してください。キャッシュ済みの内容はオフラインでも参照できます。地図は初回表示時に取得します。階別図は対応マップで表示範囲の詳細画像を assets.tarkov.dev から読み込みます。オフラインでは保存済みのSVGを使用します。
+- 進捗は通常PvP、PvE、シーズンID別に管理します。ゲームへのログインやログの監視はありません。モードごとに初回と24時間経過後の起動・切り替え時にデータを取得します。Web版でゲーム更新後に最新の配信内容を確認するには、対象モードを選び「設定」→「データ更新」を押します。「データとクレジット」にシーズン名、サブクエスト件数、端末での最終取得日時が表示されます。「タスク」→「シーズン限定」で今季の対象を表示します。「先行登録」は公式告知や攻略情報に基づく暫定データです。目標があるものは出撃プランにも反映し、未確定のものは進捗のみ記録できます。正式データに切り替わるときはタスク状態を引き継ぎます。目標ごとの達成数は再確認してください。キャッシュ済みの内容はオフラインでも参照できます。地図は初回表示時に取得します。階別図は対応マップで表示範囲の詳細画像を assets.tarkov.dev から読み込みます。SVGのある地図はオフラインで保存済みのSVGを使用します。
 - 「設定」で全モードのJSONを書き出せます。復元は全モードを置き換えます。確認画面で件数と削除対象を確認してください。復元や取り込みに成功すると、それまでの進捗を1回分だけ端末に退避します。「取り込み前のJSONを保存」で書き出し、「読み込む」で戻せます。TarkovTrackerの一部のバックアップ形式からは、選択モードの認識できた完了・失敗のみ統合できます。
 - タスク報酬、受注条件、必要品、価格、座標はコミュニティデータに依存します。翻訳のない目標やストーリーは英語を含みます。経験値・後続解放・弾薬の対アーマー表示は比較用の推定です。地図に背景データがない場所では概略表示になります。
 - ゲーム内の情報を優先してください。Battlestate Games との提携はありません。
@@ -158,6 +162,7 @@ PWA のプレビューは表示された URL の `/eft-raid-planner/` を開き�
 - シーズン2の先行情報は[公式告知](https://store.steampowered.com/news/app/3932890/view/759583093144161401)、[おーやさんの脱出地点まとめ](https://x.com/You_meany/status/2137020707322405008)、Output Lag の[脱出条件](https://outputlag.com/guides/tarkov-season-2-extracts-gps/)と[タスク攻略](https://outputlag.com/guides/tarkov-untar-control-tasks/)、[VGTimesのRerouting攻略](https://vgtimes.ru/guides/178832-untar-v-escape-from-tarkov-pravila-mirotvorcev-raciya-i-kvesty.html)を参照。金枠は12月27日の配信で追加された候補です。利用条件や必要額はレイド内の表示を優先してください。
 - [tarkov.dev](https://tarkov.dev/api) のタスク、アイテム、トレーダー、マップ情報と [地図の座標設定](https://github.com/the-hideout/tarkov-dev/blob/main/src/data/maps.json)
 - [Shebuka ほかによるSVG地図](https://github.com/the-hideout/tarkov-dev-svg-maps) は [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。表示時に階層を切り替え、位置情報を重ねます。配布元の利用条件に従ってください。
+- [End of the Line v.02](https://reemr.se/maps/EndofLine/re3mrEndofTheLinePNG.png) © [RE3MR](https://reemr.se/about/) / [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。元のPNGをそのまま同梱し、アプリ側で拡大と目印の重ね合わせを行います。
 - [szepiz/tarkov-quest-data](https://github.com/szepiz/tarkov-quest-data/blob/main/LICENSE.md) の地図用座標とストーリー情報（章データは TarkovTracker の tarkov-data-overlay 由来）
 - [Escape from Tarkov Wiki](https://escapefromtarkov.fandom.com/) への攻略リンク
 - 英数字のフォントは [Inter](public/licenses/Inter.txt) と [Barlow Condensed](public/licenses/Barlow.txt) を同梱しています（SIL Open Font License 1.1）。

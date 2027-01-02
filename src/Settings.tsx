@@ -1,3 +1,4 @@
+import { bunkerSource } from "./bunker";
 import { useEffect, useRef, useState } from "react";
 import {
   Download,
@@ -356,6 +357,7 @@ export function Settings({ children }: { children: React.ReactNode }) {
               "地図 · Shebuka 他",
               "https://github.com/the-hideout/tarkov-dev-svg-maps",
             ],
+            ["EOTL 地図 · RE3MR v.02", bunkerSource],
             [
               "CC BY-NC-SA 4.0",
               "https://creativecommons.org/licenses/by-nc-sa/4.0/",

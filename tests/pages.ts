@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { response } from "./fixtures";
+import { bunkerImage } from "../src/bunker";
 import { testHistory } from "./history";
 import { testJourney } from "./journey";
 
@@ -213,6 +214,15 @@ try {
   page = await context.newPage();
   const entry = await page.goto(base + "?offline=1");
   assert(entry?.fromServiceWorker());
+  // EOTL is bundled with the app. A player who has never viewed it
+  // should be able to open it without connectivity.
+  const plan = await page.evaluate(async (url) => {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  }, new URL(bunkerImage, base).href);
+  assert.deepEqual(plan, [9000, 5062]);
   await page.locator(".entry").filter({ hasText: "Shooting Cans" }).waitFor();
   await page.locator("img.leaflet-image-layer").waitFor();
   await page.getByText(/オフラインです/).waitFor();
