@@ -117,6 +117,44 @@ function taskTitle(value: unknown, fallback: string) {
   const text = typeof value === "string" ? value.trim() : "";
   return !text || /^[0-9a-f]{24}(?: name)?$/i.test(text) ? fallback : text;
 }
+
+// Run on newly built and deserialized catalogs before they reach any view.
+// Keep the original objective IDs: progress is keyed by task ID / objective ID.
+function correctObjectiveMaps(tasks: Task[], maps: Area[]) {
+  const idFor = (slug: string) => maps.find((m) => m.slug === slug)?.id;
+  const groundZero = [idFor("ground-zero"), idFor("ground-zero-21")].filter(
+    (id): id is string => !!id,
+  );
+
+  // Luxurious Life: the feed includes a Lighthouse spawn in both the
+  // objective's map list and the possible positions of the wine bottle.
+  const wine = tasks
+    .find((t) => t.id === "657315e1dccd301f1301416a")
+    ?.objectives.find((o) => o.id === "65817cabba2ba6ef71fc72ca");
+  if (wine && groundZero.length) {
+    wine.maps = groundZero;
+    wine.points = wine.points.filter((p) => groundZero.includes(p.map));
+  }
+
+  // Job for a Patriot: only replace the obsolete three-map assignment.
+  // The in-game objective uses one shared counter across all destinations.
+  const patriot = tasks
+    .find((t) => t.id === "64f5deac39e45b527a7c4232")
+    ?.objectives.find((o) => o.id === "64f5deac39e45b527a7c4235");
+  if (!patriot || patriot.maps.length !== 3) return;
+  const oldMaps = ["lighthouse", "customs", "reserve"].map(idFor);
+  if (!oldMaps.every((id) => id && patriot.maps.includes(id))) return;
+  const streets = idFor("streets-of-tarkov");
+  const shoreline = idFor("shoreline");
+  if (!streets || !shoreline || !groundZero.length) return;
+  patriot.maps = [streets, shoreline, ...groundZero];
+  patriot.points = patriot.points.filter((p) => patriot.maps.includes(p.map));
+  patriot.text =
+    "Streets of Tarkov、Shoreline、Ground Zero のいずれかで、専用サプレッサーと Valday PS-320 スコープを装着した AK-12 で PMC を倒す";
+  patriot.en =
+    "Eliminate PMCs on Streets of Tarkov, Shoreline or Ground Zero using an AK-12 with its dedicated suppressor and a Valday PS-320 scope";
+}
+
 export function normalize(
   f: Raw,
   mode: Mode,
@@ -361,6 +399,7 @@ export function normalize(
       objectives,
     });
   }
+  correctObjectiveMaps(tasks, maps);
   return {
     tasks,
     maps,
@@ -484,6 +523,7 @@ export function readCatalog(
   try {
     const c: Catalog = JSON.parse(raw);
     if (!validCatalog(c, mode)) return;
+    correctObjectiveMaps(c.tasks, c.maps);
     // Earlier builds did not store geometry for the alternate Lab.
     const dark = c.maps.find((m) => m.slug === "the-lab-dark");
     if (dark && !dark.geometry)
